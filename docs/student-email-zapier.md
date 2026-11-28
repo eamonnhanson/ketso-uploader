@@ -1,5 +1,17 @@
 # Student verification and password reset: Zapier → Zoho Mail
 
+## Security revision v2 — implementation candidate, NOT deployed
+
+See [student-email-authorization.md](student-email-authorization.md) for the authoritative
+v2 signing, authorization, replay protection and rollout contract. The v1 setup below is
+historical and must not be used to configure Draft 2.1. In v2 a consumed authorization
+permanently blocks resend of that outbox, including after an ambiguous provider failure.
+Callbacks require that authorization. A pending request may retry only before authorization.
+The original production workflow source has not yet been supplied; the complete revised
+Next Gen TypeScript workflow and connection capability verification remain blocked on it.
+Keep production registration and email disabled.
+
+
 Local implementation only. No live Zap/account was configured, no email was
 sent, no migration applied to a configured database, and no deployment performed.
 Local verification results are recorded below.

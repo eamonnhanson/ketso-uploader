@@ -2,7 +2,7 @@ import {portalReady,registrationIntent,saveIntent,portalAccount,academyCall} fro
 import {isStudentStaging,allowedStagingHost,stagingDenied} from '../../_shared/staging-policy.js';
 import {account,check,cookie,loginLimit,loginFailed,digest,now,passwordHash,publicAccount,randomToken,rate,readJSON,sameOrigin,sessionToken,validatePassword} from '../../_shared/student-security.js';
 import {AREAS,validateContent,ownedFiles,answerQuestion} from '../../_shared/student-content.js';
-import {emailReady,queueEmail,dispatchEmail,emailCallback,emailRequest} from '../../_shared/student-email.js';
+import {emailReady,queueEmail,dispatchEmail,emailCallback,emailRequest,authorizeEmail} from '../../_shared/student-email.js';
 const LEGACY='https://ptb-tree-map.onrender.com';
 const response=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fileType=name=>({pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',odt:'application/vnd.oasis.opendocument.text',txt:'text/plain',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'}[name.split('.').pop().toLowerCase()]||'application/octet-stream');
@@ -42,6 +42,7 @@ export async function onRequest(context){
   if(path.join('/')==='portal/capabilities'&&method==='GET')return response({registration_available:portalReady(env,staging)&&env.STUDENT_EMAIL_ENABLED==='true',reason:'Academy registration is temporarily unavailable. You can browse courses or sign in.',email_enabled:env.STUDENT_EMAIL_ENABLED==='true'});
   const centralRegistration=path.join('/')==='portal/register'&&method==='POST';
   if(centralRegistration)check(portalReady(env,staging),'Academy registration is temporarily unavailable. No account or enrolment was created.',503);
+  if(path.join('/')==='email/authorize')return response(await authorizeEmail(request,env));
   if(path.join('/')==='email/callback')return response(await emailCallback(request,env));
   if(method!=='GET')sameOrigin(request);
   if(path[0]==='email'&&path.length===2&&method==='POST')return response(await emailRequest(request,env,path[1],context));
