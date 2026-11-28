@@ -134,5 +134,6 @@ test('hosted draft uses static step names and no unsupported action idempotency 
  assert.deepEqual([...source.matchAll(/ctx\.step\(\{\s*name: "([^"]+)",\s*maxAttempts: 1,\s*run: async \(\) => (\w+)\(input\)/g)].map(m=>[m[1],m[2]]),[['send-zoho-mail','authorizeAndSendEmail'],['authorize-skipped-request-v2','authorizeSkippedRequest']]);
  assert.deepEqual([...source.matchAll(/ctx\.step\("([^"]+)", async \(\) => postCallback\(body\)\)/g)].map(m=>m[1]),['post-sent-callback','post-skipped-callback']);
  assert.equal((source.match(/sdk\.runAction\(/g)||[]).length,1);
- assert.doesNotMatch(source,/idempotencyKey\s*:/);
+ // Ignore full-line explanatory comments; the integration test also checks actual SDK arguments.
+ assert.doesNotMatch(source.replace(/^\s*\/\/[^\r\n]*/gm,''),/idempotencyKey\s*:/);
 });
