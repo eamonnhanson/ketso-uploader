@@ -11,11 +11,11 @@ const emailSchema=readFileSync(path.join(__dirname,'../docs/sql/002_student_emai
 const password='A unique student password 123!';
 // Fail closed: this test file must never make real network requests.
 global.fetch=async()=>{throw Error('Unexpected network request blocked by test fixture');};
-function fixture({respectCooldown=false}={}){
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(schema);sqlite.exec(schema);sqlite.exec(emailSchema);sqlite.exec(emailSchema);
+function fixture({respectCooldown=false,databasePath=':memory:'}={}){
+ const sqlite=new DatabaseSync(databasePath);sqlite.exec(schema);sqlite.exec(schema);sqlite.exec(emailSchema);sqlite.exec(emailSchema);
  const db={prepare(sql){let args=[];return {bind(...values){args=values;return this;},async first(){return sqlite.prepare(sql).get(...args)||null;},async all(){return {results:sqlite.prepare(sql).all(...args)};},async run(){return sqlite.prepare(sql).run(...args);}};},async batch(statements){sqlite.exec('BEGIN');try{const result=[];for(const statement of statements)result.push(await statement.run());sqlite.exec('COMMIT');return result;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
  const mail=[],objects=new Map(),pending=[],transport={status:200,error:null};
- const env={STUDENT_DB:db,STUDENT_EMAIL_ENABLED:'true',STUDENT_EMAIL_ORIGIN:'https://ketso.test',STUDENT_ZAPIER_HOOK_URL:'https://hooks.zapier.com/hooks/catch/fixture-only/',STUDENT_EMAIL_CALLBACK_SECRET:'fixture-only-callback-secret-not-for-real-use-000',STUDENT_EMAIL_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),STUDENT_PRIVATE_FILES:{async put(id,body){objects.set(id,await new Response(body).arrayBuffer());},async get(id){return objects.has(id)?{body:objects.get(id)}:null;},async delete(id){objects.delete(id);}}};
+ const env={STUDENT_DB:db,STUDENT_EMAIL_ENABLED:'true',STUDENT_EMAIL_ORIGIN:'https://ketso.test',STUDENT_ZAPIER_HOOK_URL:'https://hooks.zapier.com/hooks/catch/fixture-only/',STUDENT_EMAIL_CALLBACK_SECRET:'fixture-only-callback-secret-not-for-real-use-000',STUDENT_EMAIL_SIGNING_KEY:Buffer.alloc(32,9).toString('base64'),STUDENT_EMAIL_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),STUDENT_PRIVATE_FILES:{async put(id,body){objects.set(id,await new Response(body).arrayBuffer());},async get(id){return objects.has(id)?{body:objects.get(id)}:null;},async delete(id){objects.delete(id);}}};
  let address=0;
  async function call(route,{body,method=body===undefined?'GET':'POST',cookie,headers={},origin='https://ketso.test'}={}){
   // Older scenarios represent separate visits; targeted limiter tests keep real cooldowns.
@@ -120,6 +120,7 @@ test('hook acceptance stays pending and only an authenticated Zoho-success callb
  const body={request_id:payload.request_id,attempt_id:payload.attempt_id,status:'sent',provider_message_id:'fixture-zoho-id'};
  assert.equal((await f.call('email/callback',{body,origin:null})).status,401);
  const headers={Authorization:'Bearer '+f.env.STUDENT_EMAIL_CALLBACK_SECRET};
+ assert.equal((await authorize(f,payload)).status,200);
  assert.equal((await f.call('email/callback',{body,headers,origin:null})).status,200);
  assert.equal((await f.call('email/callback',{body,headers,origin:null})).status,200);
  assert.equal(f.sqlite.prepare('SELECT status FROM student_email_outbox').get().status,'sent');
@@ -141,7 +142,10 @@ async function requested(f,email='student@example.test',action='register'){
  const response=await f.call('auth/'+action,{body:{email,password,name:'Student'}});
  assert.equal(response.status,202);return {response,receipt:(await response.clone().json()).email_receipt,payload:f.mail.at(-1)};
 }
-function callback(f,payload,status='sent',extra={}){
+function authorize(f,payload,headers={Authorization:'Bearer '+f.env.STUDENT_EMAIL_CALLBACK_SECRET}){return f.call('email/authorize',{origin:null,headers,body:payload});}
+async function callback(f,payload,status='sent',extra={}){
+ const a=f.sqlite.prepare('SELECT status FROM student_email_attempts WHERE id=?').get(payload.attempt_id);
+ if(a?.status==='pending')await authorize(f,payload);
  return f.call('email/callback',{origin:null,headers:{Authorization:'Bearer '+f.env.STUDENT_EMAIL_CALLBACK_SECRET},body:{request_id:payload.request_id,attempt_id:payload.attempt_id,status,...(status==='sent'?{provider_message_id:'fixture-provider-message'}:{}),...extra}});
 }
 test('outbox ciphertext decrypts only with its key and row ID; browser and logs contain no mail secrets',async()=>{
@@ -156,7 +160,7 @@ test('outbox ciphertext decrypts only with its key and row ID; browser and logs 
   await assert.rejects(()=>crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode('wrong-row')},key,ciphertext));
   const status=await f.call('email/status',{body:{receipt}}),body=(await response.text())+(await status.text())+logs.join('\n');
   const token=payload.text.match(/verify=([a-f0-9]+)/)[1];
-  for(const secret of [token,password,f.env.STUDENT_EMAIL_CALLBACK_SECRET,f.env.STUDENT_EMAIL_ENCRYPTION_KEY,f.env.STUDENT_ZAPIER_HOOK_URL,payload.to])assert.equal(body.includes(secret),false);
+  for(const secret of [token,password,f.env.STUDENT_EMAIL_CALLBACK_SECRET,f.env.STUDENT_EMAIL_ENCRYPTION_KEY,f.env.STUDENT_EMAIL_SIGNING_KEY,payload.signature,f.env.STUDENT_ZAPIER_HOOK_URL,payload.to])assert.equal(body.includes(secret),false);
   assert.equal(row.receipt_hash,await (await import('../functions/_shared/student-security.js')).digest(receipt));
   assert.equal(logs.length,0);
   assert.ok(row.expires-row.created_at>=86399 && row.expires-row.created_at<=86401);
@@ -184,14 +188,12 @@ test('nonexistent, unverified reset, and verified resend requests never send rec
 });
 test('three-attempt cap and stale/duplicate callback ordering preserve confirmed delivery',async()=>{
  const f=fixture(),{receipt,payload:first}=await requested(f);
- f.sqlite.exec('UPDATE student_email_outbox SET retry_after=0');assert.equal((await f.call('email/retry',{body:{receipt}})).status,200);
- const second=f.mail.at(-1);await callback(f,first,'failed');assert.equal(f.sqlite.prepare('SELECT status FROM student_email_outbox').get().status,'pending');
- await callback(f,second,'failed');assert.equal(f.sqlite.prepare('SELECT status FROM student_email_outbox').get().status,'failed');
- f.sqlite.exec('UPDATE student_email_outbox SET retry_after=0');assert.equal((await f.call('email/retry',{body:{receipt}})).status,200);
+ for(let i=0;i<2;i++){f.sqlite.exec('UPDATE student_email_outbox SET retry_after=0');assert.equal((await f.call('email/retry',{body:{receipt}})).status,200);}
  f.sqlite.exec('UPDATE student_email_outbox SET retry_after=0');assert.equal((await f.call('email/retry',{body:{receipt}})).status,429);assert.equal(f.mail.length,3);
- const state=await (await f.call('email/status',{body:{receipt}})).json();assert.equal(state.retry_allowed,false);assert.match(state.message,/retry limit/);
- await callback(f,first);const sent=f.sqlite.prepare('SELECT * FROM student_email_outbox').get();
- await callback(f,first);await callback(f,f.mail.at(-1),'failed');assert.deepEqual(f.sqlite.prepare('SELECT * FROM student_email_outbox').get(),sent);
+ assert.equal((await callback(f,first)).status,409); // superseded attempt was never authorized
+ const latest=f.mail.at(-1);assert.equal((await callback(f,latest)).status,200);
+ const sent=f.sqlite.prepare('SELECT * FROM student_email_outbox').get();
+ await callback(f,latest);await callback(f,latest,'failed');assert.deepEqual(f.sqlite.prepare('SELECT * FROM student_email_outbox').get(),sent);
 });
 test('hook rejection fails, timeout stays pending and provider errors are not exposed',async()=>{
  const f=fixture();f.transport.status=500;let item=await requested(f);let state=await (await f.call('email/status',{body:{receipt:item.receipt}})).json();assert.equal(state.status,'failed');
@@ -493,4 +495,82 @@ test('canonical registration persists a private intent, signs only verified hand
 test('canonical registration disabled email consumes no rate limits or private storage',async()=>{
  const f=fixture();Object.assign(f.env,{ACADEMY_PORTAL_ENABLED:'true',ACADEMY_PORTAL_SECRET:'synthetic-service-secret-not-real-000000000',ACADEMY_PORTAL_ISSUER:'synthetic',STUDENT_EMAIL_ENABLED:'false'});
  assert.equal((await f.call('portal/register',{body:{}})).status,503);assert.equal(f.objects.size,0);assert.equal(f.sqlite.prepare('SELECT count(*) n FROM student_rate_limits').get().n,0);
+});
+
+test('v2 HMAC authenticates every field and rejects absent or altered signatures',async()=>{
+ const f=fixture(),{payload:p}=await requested(f);
+ const {canonicalEmail}=await import('../functions/_shared/student-email-signature.js');
+ const {createHmac}=require('node:crypto');
+ assert.equal(p.signature,createHmac('sha256',Buffer.alloc(32,9)).update(canonicalEmail(p),'utf8').digest('hex'));
+ assert.equal((await authorize(f,{...p,signature:undefined})).status,401);
+ assert.equal((await authorize(f,p,{})).status,401);
+ for(const [key,value] of Object.entries({request_id:crypto.randomUUID(),attempt_id:crypto.randomUUID(),from:'wrong@example.test',to:'wrong@example.test',subject:'altered',text:p.text+' altered',purpose:'reset',expires_at:p.expires_at+1,authorization_expires_at:p.authorization_expires_at+1,callback_url:'https://wrong.test/api/student/email/callback'})){
+  assert.equal((await authorize(f,{...p,[key]:value})).status,401,key);
+ }
+ assert.equal((await authorize(f,{...p,eligible:false,to:undefined,subject:undefined,text:undefined})).status,401);
+ assert.equal((await authorize(f,{...p,extra:'ignored?'})).status,400);
+ assert.equal((await authorize(f,p)).status,200);
+});
+test('registry equality, account eligibility, token expiry and email kill switch fail closed',async()=>{
+ const {signEmail}=await import('../functions/_shared/student-email-signature.js');
+ const f=fixture(),{payload:p}=await requested(f);
+ const altered={...p,subject:'signed but not registered'};altered.signature=await signEmail(f.env,altered);
+ assert.equal((await authorize(f,altered)).status,403);
+ const expired={...p,authorization_expires_at:1};expired.signature=await signEmail(f.env,expired);
+ assert.equal((await authorize(f,expired)).status,410);
+ f.env.STUDENT_EMAIL_ENABLED='false';assert.equal((await authorize(f,p)).status,503);f.env.STUDENT_EMAIL_ENABLED='true';
+ f.sqlite.exec('UPDATE student_accounts SET verified=1');assert.equal((await authorize(f,p)).status,409);
+ f.sqlite.exec('UPDATE student_accounts SET verified=0; UPDATE student_tokens SET expires=0');assert.equal((await authorize(f,p)).status,409);
+});
+test('concurrent duplicate authorization gives exactly one permit and failures never release it',async()=>{
+ const f=fixture(),item=await requested(f),p=item.payload;
+ const {authorizeEmail}=await import('../functions/_shared/student-email.js');
+ const results=await Promise.all(Array.from({length:20},async()=>{
+  try{return await authorizeEmail(new Request('https://ketso.test/api/student/email/authorize',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+f.env.STUDENT_EMAIL_CALLBACK_SECRET},body:JSON.stringify(p)}),f.env);}catch(e){return {status:e.status};}
+ }));
+ assert.equal(results.filter(r=>r.authorized).length,1);assert.equal(results.filter(r=>r.status===409).length,19);
+ assert.equal((await callback(f,p,'failed')).status,200);
+ assert.equal((await authorize(f,p)).status,409);
+ f.sqlite.exec('UPDATE student_email_outbox SET retry_after=0');
+ const status=await (await f.call('email/status',{body:{receipt:item.receipt}})).json();assert.equal(status.retry_allowed,false);
+ assert.equal((await f.call('email/retry',{body:{receipt:item.receipt}})).status,429);
+ // Ambiguous Zoho failure can still be reconciled by a real success callback; no second send.
+ assert.equal((await callback(f,p)).status,200);assert.equal((await callback(f,p)).status,200);
+ assert.equal(f.sqlite.prepare('SELECT status FROM student_email_attempts WHERE id=?').get(p.attempt_id).status,'sent');
+});
+test('callbacks cannot bypass authorization and skipped requests also consume one permit',async()=>{
+ const f=fixture(),{payload:p}=await requested(f,'absent@example.test','forgot');
+ const body={request_id:p.request_id,attempt_id:p.attempt_id,status:'skipped'},headers={Authorization:'Bearer '+f.env.STUDENT_EMAIL_CALLBACK_SECRET};
+ assert.equal((await f.call('email/callback',{origin:null,headers,body})).status,409);
+ const permit=await authorize(f,p);assert.equal(permit.status,200);assert.equal((await permit.json()).action,'skip');
+ assert.equal((await authorize(f,p)).status,409);assert.equal((await f.call('email/callback',{origin:null,headers,body})).status,200);
+});
+
+test('authorization replay claim survives independent SQLite connections and restart',async()=>{
+ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{Worker}=require('node:worker_threads');
+ const dir=mkdtempSync(path.join(tmpdir(),'ketso-mail-')),databasePath=path.join(dir,'registry.db');
+ const f=fixture({databasePath});
+ try{
+  const {payload}=await requested(f);
+  const env=Object.fromEntries(Object.entries(f.env).filter(([k])=>!['STUDENT_DB','STUDENT_PRIVATE_FILES'].includes(k)));
+  const source=`const {parentPort,workerData}=require('node:worker_threads');const {DatabaseSync}=require('node:sqlite');
+  (async()=>{const db=new DatabaseSync(workerData.databasePath);db.exec('PRAGMA busy_timeout=5000');
+  const env={...workerData.env,STUDENT_DB:{prepare(sql){let args=[];return {bind(...a){args=a;return this;},async first(){return db.prepare(sql).get(...args)||null;}};}}};
+  const {authorizeEmail}=await import(workerData.moduleURL);
+  try{const result=await authorizeEmail(new Request('https://ketso.test/api/student/email/authorize',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.STUDENT_EMAIL_CALLBACK_SECRET},body:JSON.stringify(workerData.payload)}),env);parentPort.postMessage(result);}
+  catch(e){parentPort.postMessage({status:e.status||500});}finally{db.close();}})().catch(e=>{throw e;});`;
+  const run=()=>new Promise((resolve,reject)=>{const w=new Worker(source,{eval:true,workerData:{databasePath,env,payload,moduleURL:pathToFileURL(path.resolve(__dirname,'../functions/_shared/student-email.js')).href}});w.once('message',resolve);w.once('error',reject);});
+  const results=await Promise.all(Array.from({length:12},run));
+  assert.equal(results.filter(r=>r.authorized).length,1);assert.equal(results.filter(r=>r.status===409).length,11);
+  assert.equal((await run()).status,409); // newly opened process/connection cannot replay
+ }finally{f.sqlite.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('lost authorization result after durable commit fails closed without releasing permit',async()=>{
+ const f=fixture(),{payload:p,receipt}=await requested(f),original=f.db.prepare;
+ f.db.prepare=function(sql){const statement=original.call(this,sql);if(sql.startsWith("UPDATE student_email_attempts SET status='authorized'")){const first=statement.first;statement.first=async()=>{await first.call(statement);throw Error('synthetic database transport detail must not leak');};}return statement;};
+ const result=await authorize(f,p);assert.equal(result.status,503);assert.doesNotMatch(await result.text(),/synthetic|transport detail/);
+ f.db.prepare=original;
+ assert.equal((await authorize(f,p)).status,409);
+ assert.equal((await (await f.call('email/status',{body:{receipt}})).json()).retry_allowed,false);
 });
