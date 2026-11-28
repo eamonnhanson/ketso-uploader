@@ -92,7 +92,8 @@ pending/failed; a student can independently request a new email under existing a
 This provides at-most-one application authorization per outbox, NOT exactly-once Zoho delivery.
 Zapier step replay or retries from a cached successful authorization could still repeat a Zoho
 send. Disable automatic replay/provider-step retries and do not manually replay the send step.
-Confirm the Next Gen runtime's retry behavior from the supplied workflow before activation.
+See zapier/README.md for the combined-step replay fix and official local runtime test;
+confirm the hosted runtime and connection policy before activation.
 If that cannot be guaranteed, email activation is blocked pending a provider-supported
 idempotency mechanism or a reviewed workflow adjustment; do not claim D1 solves that boundary.
 A leaked Catch Hook URL may still create Zap tasks/billing load, but unsigned input cannot
@@ -126,14 +127,17 @@ as an encrypted secret. Use separately generated Preview credentials and retain 
 branch/origin restrictions. Do not change flags or deploy without separate approval.
 No migration SQL or database privilege change is required.
 
-## Manual Next Gen Draft 2.1 changes — source required before final workflow
+## Manual Next Gen Draft 2.1 changes — complete replacement available
 
-The existing production workflow source has NOT been attached yet. No complete replacement
-TypeScript, invented SDK calls, connection identifiers or message-ID expression are supplied.
-The existing production_callback_auth connection definition and Zoho action are required to
-finish the source-based patch. No Zapier account connection was inspected or changed here.
+The production v2 source was supplied in chat. The complete replacement is
+[zapier/student-email-production-v2.ts](zapier/student-email-production-v2.ts); see
+[zapier/README.md](zapier/README.md) for source preservation, durable replay investigation,
+published SDK evidence and exact manual connection checks. The original aliases, Zoho inputs,
+sender, message-ID extraction and callback contract are preserved. No Zapier connection was
+inspected or changed. Authorization and sending are inside one maxAttempts: 1 step, so a
+previously cached authorization cannot be reused independently of the send outcome.
 
-Once source is provided:
+Manual configuration:
 1. Preserve the Catch Hook, actual Zoho Mail connection, fixed sender, send action fields,
    original success/message-ID extraction and existing authenticated callback action.
 2. Immediately after trigger validation, invoke API by Zapier using production_callback_auth:
