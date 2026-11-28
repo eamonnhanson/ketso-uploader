@@ -57,7 +57,7 @@ test('complete production workflow preserves Zoho settings and signed authorize/
   const f=await fixture({purpose});try{
    const result=await f.workflow.run(f.journal,f.input);
    assert.equal(result.path,'sent');assert.equal(f.calls[0].url.endsWith('/authorize'),true);assert.equal(f.calls[1].action.connection,'zoho_mail');assert.equal(f.calls[2].url.endsWith('/callback'),true);
-   assert.deepEqual(sends(f)[0].action,{app:'zoho-mail',action:'sendMail',actionType:'write',connection:'zoho_mail',idempotencyKey:`ketso-email:${f.input.request_id}:${f.input.attempt_id}`,inputs:{toAddress:[f.input.to],fromAddress:'Info Plant N Boom<info@planteenboom.nu>',subject:f.input.subject,mailFormat:'plaintext',content:f.input.text}});
+   assert.deepEqual(sends(f)[0].action,{app:'zoho-mail',action:'sendMail',actionType:'write',connection:'zoho_mail',inputs:{toAddress:[f.input.to],fromAddress:'Info Plant N Boom<info@planteenboom.nu>',subject:f.input.subject,mailFormat:'plaintext',content:f.input.text}});
    assert.equal(f.journal.steps[0].maxAttempts,1);assert.equal(f.sql.prepare('SELECT status FROM student_email_outbox').get().status,'sent');
    assert.deepEqual(JSON.parse(callbacks(f)[0].options.body),{request_id:f.input.request_id,attempt_id:f.input.attempt_id,status:'sent',provider_message_id:'synthetic-zoho-id'});
   }finally{f.close();}
@@ -127,4 +127,12 @@ if(process.env.KETSO_ZAPIER_DURABLE_MODULE)test('official durable MemoryClient r
   const duplicate=await workflow(f.input,{client,clock,logging:false});
   assert.ok(duplicate.error);assert.equal(sends(f).length,1);
  }finally{f.close();}
+});
+
+// Hosted revision 3: static step names and single-attempt delivery branches.
+test('hosted draft uses static step names and no unsupported action idempotency key',()=>{
+ assert.deepEqual([...source.matchAll(/ctx\.step\(\{\s*name: "([^"]+)",\s*maxAttempts: 1,\s*run: async \(\) => (\w+)\(input\)/g)].map(m=>[m[1],m[2]]),[['send-zoho-mail','authorizeAndSendEmail'],['authorize-skipped-request-v2','authorizeSkippedRequest']]);
+ assert.deepEqual([...source.matchAll(/ctx\.step\("([^"]+)", async \(\) => postCallback\(body\)\)/g)].map(m=>m[1]),['post-sent-callback','post-skipped-callback']);
+ assert.equal((source.match(/sdk\.runAction\(/g)||[]).length,1);
+ assert.doesNotMatch(source,/idempotencyKey\s*:/);
 });
