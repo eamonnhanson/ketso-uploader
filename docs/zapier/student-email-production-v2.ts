@@ -154,6 +154,38 @@ async function postCallback(body: Record<string, string>): Promise<{ status: num
   return { status: response.status };
 }
 
+// Ineligible path: authorize the skip only. This function can never reach Zoho Mail.
+async function authorizeSkippedRequest(input: Envelope): Promise<Outcome> {
+  if (input.eligible) throw new Error("Refusing to skip an eligible request.");
+  await authorize(input);
+  return {
+    version: 2, request_id: input.request_id, attempt_id: input.attempt_id,
+    signature: input.signature, path: "skipped",
+  };
+}
+
+// Eligible path only: authorize, then send exactly one email.
+async function authorizeAndSendEmail(input: Envelope): Promise<Outcome> {
+  if (!input.eligible) throw new Error("Refusing to send: request is not eligible.");
+  await authorize(input);
+  let sendResult: unknown;
+  try {
+    sendResult = await sdk.runAction({
+      app: "zoho-mail", action: "sendMail", actionType: "write", connection: "zoho_mail",
+      inputs: {
+        toAddress: [input.to!], fromAddress: ZOHO_FROM_ADDRESS,
+        subject: input.subject!, mailFormat: "plaintext", content: input.text!,
+      },
+    });
+  } catch { throw new Error("Zoho delivery is uncertain. Do not resend; reconcile with staff."); }
+  const providerMessageId = findZohoMessageId(sendResult);
+  if (!providerMessageId) throw new Error("Zoho Mail did not return a message ID, so no success callback was sent");
+  return {
+    version: 2, request_id: input.request_id, attempt_id: input.attempt_id,
+    signature: input.signature, path: "sent", provider_message_id: providerMessageId,
+  };
+}
+
 export default defineDurable({
   name: "ketso-academy-student-account-emails-production",
   inputSchema: InputSchema,
@@ -163,31 +195,21 @@ export default defineDurable({
     // Authorization and side effect are ONE step. Never memoize authorization separately.
     // A replay of a completed step uses its recorded outcome and only retries the callback.
     // A restart of an incomplete step must re-authorize; D1 denies a previously consumed permit.
-    const outcome = await ctx.step({
-      name: input.eligible ? "send-zoho-mail" : "authorize-skipped-request-v2",
-      maxAttempts: 1,
-      run: async (): Promise<Outcome> => {
-        await authorize(input);
-        const common = { version: 2 as const, request_id: input.request_id,
-          attempt_id: input.attempt_id, signature: input.signature };
-        if (!input.eligible) return { ...common, path: "skipped" };
-        let sendResult: unknown;
-        try {
-          sendResult = await sdk.runAction({
-            app: "zoho-mail", action: "sendMail", actionType: "write", connection: "zoho_mail",
-            // Supported SDK action-run deduplication; not a substitute for persistent D1 authorization.
-            idempotencyKey: `ketso-email:${input.request_id}:${input.attempt_id}`,
-            inputs: {
-              toAddress: [input.to!], fromAddress: ZOHO_FROM_ADDRESS,
-              subject: input.subject!, mailFormat: "plaintext", content: input.text!,
-            },
-          });
-        } catch { throw new Error("Zoho delivery is uncertain. Do not resend; reconcile with staff."); }
-        const providerMessageId = findZohoMessageId(sendResult);
-        if (!providerMessageId) throw new Error("Zoho Mail did not return a message ID, so no success callback was sent");
-        return { ...common, path: "sent", provider_message_id: providerMessageId };
-      },
-    });
+    // Each branch is its own step with a literal id. Only the eligible branch can send email.
+    let outcome: Outcome;
+    if (input.eligible) {
+      outcome = await ctx.step({
+        name: "send-zoho-mail",
+        maxAttempts: 1,
+        run: async () => authorizeAndSendEmail(input),
+      });
+    } else {
+      outcome = await ctx.step({
+        name: "authorize-skipped-request-v2",
+        maxAttempts: 1,
+        run: async () => authorizeSkippedRequest(input),
+      });
+    }
     // Reject stale v1 journal data or a mismatched saved outcome before any callback.
     if (!outcome || outcome.version !== 2 || outcome.request_id !== input.request_id ||
         outcome.attempt_id !== input.attempt_id || outcome.signature !== input.signature ||
@@ -199,8 +221,11 @@ export default defineDurable({
       request_id: input.request_id, attempt_id: input.attempt_id, status: outcome.path,
     };
     if (outcome.path === "sent") body.provider_message_id = outcome.provider_message_id!;
-    await ctx.step(outcome.path === "sent" ? "post-sent-callback" : "post-skipped-callback",
-      () => postCallback(body));
+    if (outcome.path === "sent") {
+      await ctx.step("post-sent-callback", async () => postCallback(body));
+    } else {
+      await ctx.step("post-skipped-callback", async () => postCallback(body));
+    }
     return { path: outcome.path, request_id: input.request_id, attempt_id: input.attempt_id,
       ...(outcome.path === "sent" ? { provider_message_id: outcome.provider_message_id } : {}) };
   },
