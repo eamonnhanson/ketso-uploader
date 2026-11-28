@@ -1,5 +1,15 @@
 # Student email authorization v2 — draft security release
 
+> Current status reconciliation: application main `485248f` includes merged PRs #38,
+> #40 and #41; exact-SHA Cloudflare deployment checks for #40/#41 passed.
+> The sections below retain historical preparation and approval records, not current
+> authorization. Draft/unmerged/application-not-deployed and unsigned-dispatch claims
+> are superseded for this application baseline. The Zapier workflow remains a separate
+> unpublished draft; hosted acceptance and activation remain pending.
+> See [workflow registry](workflow-registry.csv), [handover](codex/HANDOVER.md) and
+> [acceptance gates](codex/ACCEPTANCE.md). No merge/deploy/activation is authorized now.
+
+
 This branch does not deploy, migrate, enable email or change Zapier. Production Next Gen
 workflow is owner-reported disabled with Draft 2.1 open. PR #39 and its release runbook
 remain unchanged. Sender remains info@planteenboom.nu. D1/R2/Render infrastructure is unchanged.

@@ -1,5 +1,12 @@
 # KETSO production email workflow replacement
 
+> Application PRs #40/#41 are merged and Cloudflare deployment checks passed at
+> main `485248f`. This source artifact is still distinct from hosted workflow publication.
+> Fresh baseline regression: 173 passed; optional official MemoryClient and hosted checks
+> were not run. Earlier counts below are historical. See [current acceptance](../codex/ACCEPTANCE.md)
+> and [evidence](../codex/HANDOVER.md). Do not publish or activate.
+
+
 Complete paste-ready file: [student-email-production-v2.ts](student-email-production-v2.ts).
 This replaces the full Next Gen code editor contents, not just a snippet. Based on management's
 production v2 source pasted into the task on 28 November 2026; the chat's escaped line endings,

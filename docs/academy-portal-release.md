@@ -1,5 +1,15 @@
 # Academy portal coordinated release candidate
 
+> Current status reconciliation: application main `485248f` includes merged PRs #38,
+> #40 and #41; exact-SHA Cloudflare deployment checks for #40/#41 passed.
+> The sections below retain historical preparation and approval records, not current
+> authorization. Draft/unmerged/application-not-deployed and unsigned-dispatch claims
+> are superseded for this application baseline. The Zapier workflow remains a separate
+> unpublished draft; hosted acceptance and activation remain pending.
+> See [workflow registry](workflow-registry.csv), [handover](codex/HANDOVER.md) and
+> [acceptance gates](codex/ACCEPTANCE.md). No merge/deploy/activation is authorized now.
+
+
 Draft PR #38, feature/academy-portal; companion backend feature/academy-portal-backend.
 Backend PR #69 is deployed under prior authorization. PR #38 merge/deployment and all activation remain unauthorized.
 This candidate extends the existing infrastructure; it does not introduce a second student registry.

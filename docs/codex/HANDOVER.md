@@ -1,0 +1,55 @@
+# Release handover
+
+## Evidence baseline
+
+Evidence reviewed for application main `485248f4d658fff4d0d6f32e691b56f4053911ec`.
+Deployment events below occurred on 28 November 2026. These notes are evidence history;
+[the workflow registry](../workflow-registry.csv) owns current workflow release states.
+
+| Evidence | Result and provenance |
+| --- | --- |
+| PR #38 | GitHub freshly confirms merged at `981aadce3a3901eefb424ec5d086b8802f78f5d7`. |
+| PR #40 | GitHub freshly confirms merged at `7b7211d744177a4182aceb2f04a018eacb3034e4`; exact-SHA Cloudflare check completed/success, deployment `dd0da6ca-e2c3-4223-9d17-d682a78fb4e6`. |
+| PR #41 | GitHub freshly confirms merged at baseline SHA; [Cloudflare check](https://github.com/eamonnhanson/ketso-uploader/runs/141043834217) completed/success; deployment `594245d0-bb72-4c87-83df-cd902f2d68a4`, 17:36:54 Europe/Amsterdam. |
+| Local regression | `npm test` on baseline: 173 passed; zero failures/skips. SQLite and mocked external services. Optional official durable MemoryClient test was not enabled; hosted runtime and browser scripts were not rerun. |
+| Live read-only probe | GET production `/api/student/portal/capabilities` blocked before reaching Cloudflare: proxy CONNECT 403, curl HTTP 000. No application status or runtime flags inferred. |
+| Production flags/Zap | Prior owner reports: portal/email false, production Zap disabled, Next Gen Draft 2.1 revision 3 open. Not freshly inspected by this audit. |
+
+## Reconciliation of PR #39
+
+[PR #39](https://github.com/eamonnhanson/ketso-uploader/pull/39) at
+`73f1b0b0a508cfbe2288e1145e49b2a46bb0f691` proposed two documentation updates.
+This replacement incorporates its historical deployment observations without reverting the
+newer email-security registry entry. It must not be merged separately as an outdated follow-up.
+
+Historical evidence from #39 (not independently rechecked against providers in this audit):
+
+- Portal #38 deployed as `e453e674-d193-4872-ab8c-4bc7331e33d7`; Cloudflare check
+  141002771577 reported success for `981aadce3a3901eefb424ec5d086b8802f78f5d7`.
+- Before #38, management verified Pages rollback deployment
+  `05313109-3a29-4052-8254-6f98d84dca9a` at `87edd041942fe83838ed78ea7b79f3fae0304833`.
+  This is a historical rollback reference, not an approved rollback for email v2.
+- Backend documentation PR #70 merged as `5036df80bd90db0d3e57a340473a3cc3afe41736`;
+  #39's description records Render live deployment `dep-dc5dur59el5s73che210`.
+  Main's older runbook records #69 at `a3ef1e34070778dd5f11989615c92e0763a4ded4`.
+  Neither record is a fresh assertion of the currently serving backend SHA.
+- PostgreSQL 027/028/029, D1 003 and narrow grants were owner-confirmed complete.
+  Do not repeat them. Aiven restore recoverability remains unverified.
+
+## Continuation
+
+Review this documentation PR without merging. Before any separately authorized release,
+refresh main and actual provider deployment/rollback references, then use
+[ACCEPTANCE.md](ACCEPTANCE.md). Do not infer current settings from source or old screenshots.
+
+Email v2 adds HMAC plus bearer authorization and a permanent D1 claim. Authorization and
+Zoho send share one durable step; this is at-most-one application authorization, not an
+exactly-once provider guarantee. Hosted SDK 0.108.0 rejects action idempotencyKey, so accepted
+source omits it. See [authorization](../student-email-authorization.md) and
+[workflow contract](../zapier/README.md). PR #41 only updates the source artifact's Catch Hook
+metadata handling; deploying Pages does not publish that source to Zapier.
+
+Never clear authorized attempts or resend uncertain delivery. Reconcile callbacks only from
+real provider evidence under appropriate authorization. Do not restore unsigned dispatch
+while email is enabled or rotate the AES key blindly. A signing key reportedly shared in chat
+needs replacement before activation; no key is recorded or rotated by this task.
