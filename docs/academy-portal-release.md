@@ -1,8 +1,52 @@
 # Academy portal coordinated release candidate
 
-Draft PR #38, feature/academy-portal; companion backend feature/academy-portal-backend.
-Backend PR #69 is deployed under prior authorization. PR #38 merge/deployment and all activation remain unauthorized.
+PR #38 merged; controlled production deployment completed, live acceptance pending.
+PR #38 and documentation PR #70 were merged under explicit management authorization. Portal and email activation remain unauthorized.
 This candidate extends the existing infrastructure; it does not introduce a second student registry.
+
+## Portal production deployment — 28 November 2026
+
+Management verified the pre-deployment Cloudflare rollback reference in the dashboard:
+Production/main deployment `05313109-3a29-4052-8254-6f98d84dca9a`, status success,
+source `87edd041942fe83838ed78ea7b79f3fae0304833`.
+
+PR #38 was merged with expected-head protection at authorized head
+`529844ac00c757b69457061d6f784e2168aee5d9`; merge/main SHA is
+`981aadce3a3901eefb424ec5d086b8802f78f5d7`. The merge tree matches the tested candidate.
+Cloudflare Workers and Pages check 141002771577 reports completed/success and
+“Deployed successfully” for that exact SHA, deployment
+`e453e674-d193-4872-ab8c-4bc7331e33d7`, completed at 14:04:30 UTC.
+This is Cloudflare deployment evidence, not a claim of live browser acceptance.
+
+Documentation-only backend PR #70 was unchanged at
+`8bc980f02ff262da0ad3754336ba3128745fefab`; tests/security passed and it merged as
+`5036df80bd90db0d3e57a340473a3cc3afe41736`. Backend main auto-deploys, so that documentation
+merge can produce another Render deployment; prior application acceptance remains recorded
+below and no application code was changed by PR #70.
+
+Keep ACADEMY_PORTAL_ENABLED=false and STUDENT_EMAIL_ENABLED=false. No environment values,
+permissions, migrations, Zapier workflows or account data were changed. The disabled settings
+remain management-confirmed; runtime values were not independently reread after deployment.
+
+Live HTTP/browser acceptance is PENDING: the workspace outbound CONNECT proxy returned 403
+before contacting Cloudflare, and an independent web-fetch tool could not access the portal
+or its capabilities endpoint. This is an inspection limitation, not a Cloudflare failure.
+Previously passed 154 unit tests and five synthetic browser scripts are not live acceptance.
+
+Required live checks before closing acceptance:
+- Root and all five destinations render; courses remain browsable without registration.
+- GET /api/student/portal/capabilities reports registration_available=false and email_enabled=false.
+- Registration/email-disabled messaging is clear; do not activate or send email to test it.
+- Existing authorised uploader, gallery, course, points and tutor flows remain available.
+- Existing-account login/private workspace, separate staff access and private-file isolation work.
+- Actual application AI, canonical linkage and consent tests remain separately controlled launch gates;
+  do not enable portal registration merely to perform this deployment acceptance.
+
+No public launch is authorized. Roll back application code only under incident approval to the
+recorded Pages deployment if required; preserve additive schema and all student data. This
+post-deployment documentation follow-up stays separate to avoid an unrequested second deployment.
+The sections below retain historical pre-deployment evidence; this section supersedes their
+statements that PR #38 is unmerged or awaiting merge authorization.
 
 ## Live backend acceptance — 28 November 2026
 
