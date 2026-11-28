@@ -137,3 +137,33 @@ test('hosted draft uses static step names and no unsupported action idempotency 
  // Ignore full-line explanatory comments; the integration test also checks actual SDK arguments.
  assert.doesNotMatch(source.replace(/^\s*\/\/[^\r\n]*/gm,''),/idempotencyKey\s*:/);
 });
+
+test('Catch Hook empty querystring is stripped before signed authorization',async()=>{
+ for(const eligible of [true,false]){
+  const f=await fixture({eligible});try{
+   const incoming={...f.input,querystring:{}};
+   const result=await f.workflow.run(f.journal,incoming);
+   assert.equal(result.path,eligible?'sent':'skipped');
+   assert.deepEqual(JSON.parse(authorizations(f)[0].options.body),f.input);
+   assert.equal(Object.hasOwn(JSON.parse(authorizations(f)[0].options.body),'querystring'),false);
+   assert.deepEqual(incoming.querystring,{});
+   assert.equal(sends(f).length,eligible?1:0);
+  }finally{f.close();}
+ }
+});
+test('malformed or nonempty Catch Hook metadata fails before any side effect',async()=>{
+ for(const querystring of [{a:'b'},[],null,'','x=1',new Date(),42]){
+  const f=await fixture();try{
+   await assert.rejects(()=>f.workflow.run(f.journal,{...f.input,querystring}),/Invalid trigger metadata/);
+   assert.equal(f.calls.length,0);
+  }finally{f.close();}
+ }
+});
+test('Catch Hook metadata does not bypass signature or unknown field checks',async()=>{
+ for(const extra of [{foo:'unexpected'},{body:{}},{text:'tampered message'}]){
+  const f=await fixture();try{
+   await assert.rejects(()=>f.workflow.run(f.journal,{...f.input,querystring:{},...extra}));
+   assert.equal(sends(f).length,0);assert.equal(callbacks(f).length,0);
+  }finally{f.close();}
+ }
+});
