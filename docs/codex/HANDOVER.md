@@ -38,7 +38,10 @@ Historical evidence from #39 (not independently rechecked against providers in t
 
 ## Continuation
 
-Review this documentation PR without merging. Before any separately authorized release,
+PR #42 is now merged in fetched main `c866d1451a336bdf7476c144d2d2054619b8123c`.
+The evidence above belongs to the earlier audit, not a new provider inspection. Current work
+prepares [controlled email acceptance](EMAIL_SECURITY_ACCEPTANCE.md); see
+[CURRENT_TASK.md](CURRENT_TASK.md) for scope. Before any separately authorized release,
 refresh main and actual provider deployment/rollback references, then use
 [ACCEPTANCE.md](ACCEPTANCE.md). Do not infer current settings from source or old screenshots.
 

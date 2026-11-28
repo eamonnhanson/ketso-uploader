@@ -30,6 +30,9 @@ SDK type checks are historical results, not fresh results from this audit.
 Read-only checks may proceed under audit scope where accessible. Any live test that writes
 records, uses credentials, triggers AI or sends mail requires its own authorized scope.
 
+Use [the controlled email security procedure](EMAIL_SECURITY_ACCEPTANCE.md) to plan and
+record future scoped tests. Preparation alone closes none of the gates below.
+
 ## Email activation gates — no activation authorized
 
 - [ ] Replace the reportedly chat-exposed signing key with a new independent Cloudflare-only

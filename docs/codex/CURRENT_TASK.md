@@ -1,20 +1,28 @@
 # Current task
 
-Reconcile PR #39 and the workflow registry with deployed main; create repository
-instructions and durable handover/acceptance notes; submit a documentation-only PR.
+Prepare the [controlled email security acceptance procedure](EMAIL_SECURITY_ACCEPTANCE.md),
+run applicable local tests and open a documentation-only draft PR. Hosted execution is not
+part of this request. Read AGENTS.md and all docs/codex Markdown before continuation.
 
-Application baseline: `485248f4d658fff4d0d6f32e691b56f4053911ec` (PR #41), fetched and
-checked against origin/main during this task. PRs #38, #40 and #41 are merged.
-The user confirms #40/#41 deployed; exact-SHA Cloudflare checks independently report success.
+Starting main: `c866d1451a336bdf7476c144d2d2054619b8123c`, fetched for this task;
+includes merged documentation PR #42. Application security baseline remains #40/#41
+at `485248f4d658fff4d0d6f32e691b56f4053911ec`. No fresh provider deployment or runtime
+flag inspection is claimed for the #42 merge. Prior deployment evidence is in
+[HANDOVER.md](HANDOVER.md); the sole workflow inventory is [workflow-registry.csv](../workflow-registry.csv).
 
-This follow-up supersedes PR #39's older documentation proposal, preserving its portal
-release evidence with provenance. Do not apply its old registry patch over the email v2 row.
-The sole workflow registry remains [workflow-registry.csv](../workflow-registry.csv).
+Authorized now: prepare docs, run synthetic local tests, commit/push this documentation
+branch and open a draft PR. No merge, deploy, activation, workflow publication, hosted
+execution, real mail, production SQL, secret/settings/connection changes or permission changes.
+Keep both flags false and production Zap disabled; this is a boundary, not fresh runtime evidence.
 
-Authorized: local documentation edits/checks, branch push and documentation-only PR;
-reconcile the superseded PR's status. Not authorized: merge, deployment, activation,
-workflow publication, email sending, production data/configuration/permission changes.
-Historical permissions in release runbooks do not authorize new actions.
+The procedure separates local checks, future preflight, future disabled-gate probes and
+separately authorized valid-envelope/replay tests. Email false stops before signature/claim
+validation; a disabled-gate 503 cannot close the HMAC/D1/hosted-send gates. The fixed production
+workflow is not a ready-made staging harness. All hosted stages remain NOT RUN.
 
-See [HANDOVER.md](HANDOVER.md) for evidence and next steps and
-[ACCEPTANCE.md](ACCEPTANCE.md) for the remaining gates. Application code is unchanged.
+Fresh local validation on this main baseline: `npm test` with Node v24.19.0 passed
+173 tests, zero failures/skips. SDK transport/durable fixtures and local SQLite only;
+the optional official MemoryClient test, browser scripts and hosted checks were not run.
+Markdown links, documentation-only scope and `git diff --check` also passed. [ACCEPTANCE.md](ACCEPTANCE.md) retains
+all launch gates; preparing this procedure does not mark them passed. Existing registry entries
+remain unchanged because local procedure preparation changes no workflow release state.
