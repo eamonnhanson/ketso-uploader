@@ -177,3 +177,7 @@ Validation: 160 automated tests and all five existing synthetic browser check sc
 The persistent concurrency test uses twelve independently opened SQLite connections plus a
 fresh worker restart. A simulated lost database response after a committed claim cannot
 release it. No production data, environment variables or live Zap actions were accessed.
+
+## Hosted editor compatibility update
+
+Draft 2.1 revision 3 uses static step IDs and keeps authorization with send in a single maxAttempts: 1 step. Hosted SDK 0.108.0 reportedly rejects runAction idempotencyKey; accepted source omits it. D1 permanent claim and disabled SDK network retries remain. Hosted type acceptance does not prove retry semantics or connection scope; verify before activation. See zapier/README.md. Previous test counts are historical pending rerun against revision 3.
