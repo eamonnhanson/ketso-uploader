@@ -4,7 +4,19 @@ This is the acceptance checklist, not another workflow registry. See
 [workflow-registry.csv](../workflow-registry.csv) for release state and
 [HANDOVER.md](HANDOVER.md) for exact evidence and provenance.
 
-## Verified within this audit
+## Current operator evidence and isolated harness
+
+Stage 2 checks are owner-confirmed complete at Cloudflare `c98c0fe`, Zapier v3 published,
+production bindings confirmed, agentic management off, webhook secret updated; both application
+flags false. See [HANDOVER.md](HANDOVER.md) for provenance and the unresolved declined
+signing-key rotation risk. Do not re-request completed operator checks or rerun completed tests
+without changed inputs or a concrete evidence gap. Publication is complete by owner report;
+production activation and hosted Stage 4 acceptance remain unapproved/unverified.
+
+Use [EMAIL_STAGE4_HARNESS.md](EMAIL_STAGE4_HARNESS.md) for local simulation and the prepared
+existing-staging-D1 adapter. Local simulated send results never count as actual delivery.
+
+## Verified within the earlier audit
 
 - [x] Latest main baseline includes merged PRs #38/#40/#41.
 - [x] Cloudflare reports successful deployments for exact #40/#41 merge SHAs.
@@ -36,20 +48,22 @@ record future scoped tests. Preparation alone closes none of the gates below.
 ## Email activation gates — no activation authorized
 
 - [ ] Replace the reportedly chat-exposed signing key with a new independent Cloudflare-only
-  key under explicit authorization; verify validity and environment separation. Preserve AES.
-- [ ] Confirm protected production connection aliases, exact host/path scope and Bearer
-  injection for authorize/callback. Prior classic disabled-gate success is partial evidence;
-  it does not prove the Next Gen valid-envelope path.
-- [ ] Validate the deployed v2 contract with the actual hosted draft and approved synthetic
+  key under explicit authorization; owner declined rotation, so risk remains OPEN.
+  Do not rotate without a new instruction. Webhook-secret update is not signing-key rotation.
+- [x] Stage 2 connection/binding inspection accepted from the owner's completion report.
+  This records operator evidence, not independent credential inspection or a successful
+  Next Gen valid-envelope execution; do not repeat completed inspection without cause.
+- [ ] Validate the deployed v2 contract with the actual published v3 workflow and approved synthetic
   valid envelopes; verify send/skip, invalid input, expiry and replay behavior on real D1.
 - [ ] Verify hosted SDK maxNetworkRetries:0, durable maxAttempts:1, manual redirects and Relay
   non-caching of authorization; no independent action replay or provider retry can bypass
   authorization. Include response/checkpoint loss and callback-only recovery.
 - [ ] Review workflow/connection/history access, retention and operational replay restrictions;
   do not resume old v1 executions or clear permanent claims.
-- [ ] Separately authorize coordinated workflow publication, application email activation and
+- [ ] Separately authorize application email activation and
   controlled verification/reset/send/callback acceptance. Successful Pages deployment alone
-  does not publish the workflow. Production Zap and email remain disabled meanwhile.
+  does not publish the workflow. Zapier v3 publication is owner-confirmed; email remains false. Do not infer Zap activation
+  state from publication or activate it in this task.
 
 ## Portal/public-launch gates — no activation or announcement authorized
 
@@ -68,5 +82,5 @@ record future scoped tests. Preparation alone closes none of the gates below.
 
 No merge, deploy, rollback, activation, Zap publication, real email, migration, grant,
 secret/configuration change or production data mutation is authorized by this documentation
-work. Completed migrations must not be repeated. Keep both flags false and Zap disabled.
+work. Completed migrations must not be repeated. Keep both flags false; do not change Zap activation state.
 No historical runbook approval supersedes the current task's restrictions.

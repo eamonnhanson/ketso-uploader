@@ -1,5 +1,27 @@
 # Release handover
 
+## Owner-confirmed Stage 2 update — 28 November 2026
+
+The owner reports Stage 2 operator checks complete: Cloudflare at `c98c0fe`, Zapier v3
+published, production bindings confirmed, agentic management off and webhook secret updated.
+Both `ACADEMY_PORTAL_ENABLED` and `STUDENT_EMAIL_ENABLED` remain false. These are owner
+attestations, not a fresh remote inspection by this implementation task. Publication alone
+is not proof that the Zap is enabled or that any email was sent; current Zap activation state
+was not separately specified. Earlier “draft only” notes below are historical.
+
+The owner declined signing-key rotation. **Unresolved risk:** the previously chat-exposed
+signing key remains potentially compromised; webhook-secret update does not establish HMAC
+key replacement. Bearer authentication and registry claims remain independent controls, not
+proof the signing key is safe. Do not rotate it against the owner's decision or mark this
+risk resolved. Production activation remains unauthorized. Fresh synthetic harness keys
+are independent, so local work does not reuse that key or require production configuration.
+
+Current work: [isolated Stage 4 harness](EMAIL_STAGE4_HARNESS.md), implemented locally with
+an optional existing-staging-D1 adapter. No remote harness run, deploy, email or secret
+change was performed. Hosted Relay/retry behavior and full Stage 4 acceptance remain distinct
+from Stage 2's owner-confirmed completion. Exact deployed IDs/source hash/runtime versions
+should be attached to future operator evidence rather than inferred from this report.
+
 ## Evidence baseline
 
 Evidence reviewed for application main `485248f4d658fff4d0d6f32e691b56f4053911ec`.

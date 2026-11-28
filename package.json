@@ -1,6 +1,6 @@
 {
   "name": "ketso-uploader",
   "private": true,
-  "scripts": { "test": "node --test" },
+  "scripts": { "test": "node --test", "test:email-stage4": "node scripts/check-email-stage4.cjs" },
   "engines": { "node": ">=22.13" }
 }

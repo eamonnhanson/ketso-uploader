@@ -1,5 +1,14 @@
 # Controlled email security acceptance procedure
 
+> Current update: owner confirms Stage 2 complete, Cloudflare `c98c0fe`, Zapier v3
+> published, production bindings confirmed, agentic management off, webhook secret
+> updated and both application flags false. Signing-key rotation was declined; risk
+> remains unresolved. See [HANDOVER.md](HANDOVER.md). Earlier draft/preflight wording
+> below is historical, not a request to repeat completed operator checks.
+> Local Stage 4 implementation is now authorized; [the isolated harness](EMAIL_STAGE4_HARNESS.md)
+> prepares use of existing staging D1 with no real delivery. Remote execution remains unrun.
+
+
 Prepared against main `c866d1451a336bdf7476c144d2d2054619b8123c` (documentation PR #42).
 Application security baseline remains #40/#41. This is a procedure, not evidence that
 hosted tests passed and not permission to execute them. Only local tests and documentation
@@ -95,7 +104,8 @@ messages, D1 writes/reads, fault injection, cleanup and stop authority. Prefer a
 isolated setup with separate D1/R2/keys/connections and controlled delivery. The supplied
 workflow has fixed production endpoints: do not point staging data at it or silently rewrite
 hosts. Any isolated adapter/harness must be reviewed separately and cannot prove production
-connection policy. No such hosted isolation harness is supplied by this documentation PR.
+connection policy. The prepared local runner and existing-staging-D1 adapter are described in
+[EMAIL_STAGE4_HARNESS.md](EMAIL_STAGE4_HARNESS.md); neither tests hosted Zapier execution.
 If isolation cannot be established, remain blocked until a specifically approved controlled
 production window and containment plan exist; do not broadly enable email just to test it.
 
@@ -148,7 +158,7 @@ expected versus actual status, send count, final registry state and pass/fail/bl
 Keep request/attempt/provider IDs in restricted operational evidence; publish only redacted
 references and conclusions. No credentials, signed payloads, links or personal data in this repo.
 
-All hosted stages are currently NOT RUN. After a future authorized window, return to the
+Stage 2 is owner-confirmed complete; Stage 4 hosted execution remains NOT RUN. After a future authorized window, return to the
 approved disabled state, account for in-flight work, and record outstanding uncertainty.
 Passing tests does not grant workflow publication, production activation or public-launch
 approval. Update the existing acceptance checklist/registry with evidence only; obtain those
