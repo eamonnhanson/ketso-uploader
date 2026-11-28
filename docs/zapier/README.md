@@ -55,9 +55,7 @@ Reviewed official published packages (downloaded from npm; no account/API calls)
   maxNetworkRetries: 0 disables SDK transport retries. ZapierFetchInitOptions extends
   RequestInit; fetchPlugin forwards redirect and does not add a Relay idempotency header
   unless supplied. Both fixed endpoints use redirect: manual.
-- SDK runAction idempotencyKey is supported and documented to reuse an action run for 72 hours.
-  Zoho gets ketso-email:<request_id>:<attempt_id> as defense in depth. It is not a claim of
-  infinite provider idempotency or exactly-once delivery. D1's permanent claim is the main guard.
+- Hosted SDK 0.108.0 reportedly rejects runAction idempotencyKey. Revision 3 omits it. D1's permanent claim remains the main guard; Relay/provider internal retry behavior is an activation gate.
 - Authorization intentionally has **no Relay idempotencyKey**: a new step invocation must not
   recover a previously cached successful authorization response from Relay.
 
@@ -82,8 +80,7 @@ be independently proven absent by local tests, and exactly-once email delivery i
    STUDENT_EMAIL_CALLBACK_SECRET. If the new path is excluded, extend only that path. No wildcard
    domains, new account permissions, Cloudflare API token, Zoho scope or signing key is needed.
    Never paste the Bearer credential into the TypeScript, task or trigger payload.
-5. Confirm the hosted SDK accepts maxNetworkRetries, redirect: manual and runAction
-   idempotencyKey, and durable supports maxAttempts: 1. Validate the draft without sending.
+5. Confirm the hosted SDK honors maxNetworkRetries: 0 and redirect: manual and durable honors maxAttempts: 1. Hosted type checking reportedly accepts these options but rejects runAction idempotencyKey, omitted in revision 3. Validate the draft without sending.
    If the pinned SDK rejects them, stop and report the exact version/error; do not remove guards.
 6. Confirm Relay does not cache authorization replies without an idempotency key, follows no
    redirect for these calls, and editor Auto Replay does not rerun an isolated Zoho action.
@@ -123,6 +120,10 @@ No new application/runtime dependency is added. Tests do not inspect or send rea
 Connection/path scope and hosted versions remain manual checks, not missing workflow source.
 PR #39's portal release documentation is unchanged. No merge, deployment or activation is authorized.
 
-Final validation: 169/169 full regression tests, 10/10 workflow tests with the official
+Prior revision validation: 169/169 full regression tests, 10/10 workflow tests with the official
 MemoryClient option enabled, and strict TypeScript compilation passed. No hosted execution
 or live Zoho/callback request was performed.
+
+## Hosted draft revision 3 (28 November 2026)
+
+Owner supplied the accepted draft source and Zapier read-only inspection. Static branch IDs and inline async callbacks replace dynamic names. Both branches retain maxAttempts: 1; authorization and send remain in one durable step. SDK maxNetworkRetries: 0 remains set; hosted SDK 0.108.0 rejects action idempotencyKey, so it is absent. Hosted type check reportedly passes. Production callback and Zoho aliases reportedly bound; staging alias not bound. Agentic management is off. Connection domain/path scope, actual runtime retry/Relay behavior and crash recovery remain unverified. Do not publish or enable pending these checks, fresh regression results and controlled no-send acceptance. Earlier test counts refer to prior source, not this revision. No provider-level exactly-once guarantee.
