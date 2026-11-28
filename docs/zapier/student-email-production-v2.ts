@@ -55,6 +55,26 @@ function assertCallbackConfigured(): void {
   }
 }
 
+// The Catch Hook trigger adds `querystring` (URL parameters) to every delivery. It is
+// Zapier trigger metadata, not part of the signed envelope. Accept it only when absent or
+// an empty plain object, then remove it so it is never validated as an envelope field and
+// never forwarded to Cloudflare. A non-empty or malformed value is rejected. No other field
+// is read, changed or normalized here.
+function stripTriggerMetadata(raw: Record<string, unknown>): Record<string, unknown> {
+  if (!Object.prototype.hasOwnProperty.call(raw, "querystring")) return raw;
+  const { querystring, ...rest } = raw;
+  const proto =
+    querystring !== null && typeof querystring === "object"
+      ? Object.getPrototypeOf(querystring)
+      : undefined;
+  if (querystring === null || typeof querystring !== "object" || Array.isArray(querystring) ||
+      (proto !== Object.prototype && proto !== null) ||
+      Object.keys(querystring as Record<string, unknown>).length > 0) {
+    throw new Error("Invalid trigger metadata.");
+  }
+  return rest;
+}
+
 // Preserve every signed value exactly. Never coerce, trim or normalize message data.
 function validateEnvelope(input: Record<string, unknown>): Envelope {
   if (Object.keys(input).some(key => !FIELDS.includes(key)) || input.version !== 2 ||
@@ -191,7 +211,8 @@ export default defineDurable({
   inputSchema: InputSchema,
   run: async (ctx, rawInput) => {
     assertCallbackConfigured();
-    const input = validateEnvelope(InputSchema.parse(rawInput));
+    // Remove the Catch Hook's empty `querystring` metadata first; the rest is validated as-is.
+    const input = validateEnvelope(stripTriggerMetadata(InputSchema.parse(rawInput)));
     // Authorization and side effect are ONE step. Never memoize authorization separately.
     // A replay of a completed step uses its recorded outcome and only retries the callback.
     // A restart of an incomplete step must re-authorize; D1 denies a previously consumed permit.
