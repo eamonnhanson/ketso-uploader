@@ -14,3 +14,20 @@ Deliver one concise inventory/design Markdown report in the existing docs/codex 
 - Give a concrete minimal implementation sequence, affected repositories/files, any necessary migration (only propose if existing structure cannot support content), dependencies and essential acceptance checks. Flag decisions requiring owner input. No unnecessary test infrastructure or speculative features.
 
 Authorization: documentation/inventory only on feature branch; open draft PR. No production SQL, live student data access, credential changes, migrations, deployment, merge, flags, email, AI calls or website edits. Do not change current production settings despite historical disabled-state instructions. Preserve current working portal and existing unresolved security/acceptance gaps. Recent owner screenshots show successful registration/email/sign-in, linked profile, draft persistence and one actual private AI answer after PR #48; do not generalize to untested cases.
+
+
+## Phase 1 result — 29 November 2026
+
+Completed the [inventory and design report](ACADEMY_CONTENT_INTEGRATION.md) against fetched
+uploader main `1132e1f9bdd12fd9cdb81c29157e150b41f866dd` and backend main
+`043b84fa667b00b432ccfccd735bf60cf339a310`. It maps all eight required lesson keys,
+records confirmed Tree Health/Erosion links and unknown content fields, explains the Composting
+conflict and legacy keys, and recommends extending the existing code registry/public endpoint
+without a content migration. An authenticated submission bridge is a separate implementation
+dependency; initial legacy token lookup does not authenticate the subsequent write.
+
+Public extracts were partially accessible; direct HTML returned 403 and sitemap access failed.
+Missing published lesson URLs/export and the Composting decision were requested from the owner.
+No guessed URLs or mappings. Pinned source/link checks and documentation-only diff checks passed;
+no runtime suites repeated. No production data access or runtime/settings/website changes.
+Open a draft PR only; phase 2, merge and deployment remain unauthorized.
