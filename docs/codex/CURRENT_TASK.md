@@ -1,54 +1,17 @@
 # Current task
 
-## Active section awareness in Academy and workspace
+## Simplify question submission UX
 
-Implement a focused UX improvement on this task branch, based on latest main. User authorizes frontend runtime edits, focused local tests and a draft PR only. This supersedes the earlier task scope and stale disabled-state instructions in AGENTS.md: preserve actual deployed settings; do not change flags, credentials, workflows, data, or production state. Do not merge or deploy.
+User requests clear action hierarchy and much less visible instructional text in the private workspace. Work on this branch from latest main. Frontend changes and focused local tests only; open a draft PR. Preserve production settings, no merge/deploy, live AI calls, emails or remote data writes. Prior documentation-only/disabled-state instructions are stale; do not change actual production state.
 
-### Requirements
+- In A question to KETSO, make Send question the prominent primary action immediately below the question editor/optional attachment control. Save draft is a secondary, clearly distinct action; explain briefly that it saves without sending. Keep existing autosave and submission behavior.
+- Remove the large Submit heading and walls of text. Put lengthy explanations in accessible native expandable More information sections. Use plain English, short labels and existing purple theme. Move download/print and lengthy attachment/ODT explanations to secondary tools/details as appropriate, retaining functionality.
+- Keep essential disclosures visible before sending: question is private by default, text is processed by AI when enabled, attachments are not processed by AI, avoid sensitive information. Explain AI may be wrong and no promise of funding/employment/investment, staff correction/response limitations in details.
+- Retain explicit unchecked optional public consent next to primary submission controls. Concise visible wording must make clear the question, attachments and AI/staff replies become public if selected; warn that public copies cannot be recalled (show at least on selecting public, before submission). Do not hide consent or make it mandatory. Preserve server checks and existing privacy semantics. For other writing areas, preserve existing public-only submission behavior; do not imply private submission or AI feedback exists there. Apply concise secondary disclosure patterns where safe.
+- Retain all five workspace color themes, accessible contrast, responsive layout and keyboard semantics. Avoid changes to backend, schema, registry unless truly necessary. No unrelated feature additions.
+- Focused local checks: primary/secondary actions perform correct existing operations, private question submission works without consent, public choice is explicit, details expandable, drafts preserved, no overflow on desktop/mobile. Use existing mocked browser checks; no new infrastructure.
+- Report changes and open draft PR, no merge/deploy.
 
-- Make the selected main Academy tab immediately recognizable with a solid theme-colored fill, high-contrast text, and clear selected styling beyond color alone. Inactive tabs remain subdued.
-- Apply matching heading colors and subtle matching backgrounds/borders to the selected content area.
-- Retain the five existing Academy themes: forest green, earth brown, warm orange, teal, charcoal green.
-- Apply the same principle to all five workspace sub-tabs: Motivation letter, Last year's report, Funding proposal, Business case development, A question to KETSO. Give each a distinct harmonious accent and matching content-panel tint and heading. Exact sub-tab colors are a design choice delegated to implementation.
-- Use shared CSS variables and existing navigation patterns; keep responsive layout, readable contrast, keyboard focus and appropriate current/selected semantics. Keep KETSO branding. No horizontal overflow.
-- Preserve existing registration, profile linking, student data, drafts, privacy, AI and legacy workflows. No backend or schema changes.
-- Check active states and matching content on desktop/mobile with focused local checks; reuse existing passing evidence rather than building new test infrastructure.
-- Open one draft PR against main with changed files, palette and test evidence. No merge or deployment. Update the existing registry only if workflow metadata actually changes.
+## Handover
 
-## Handover context
-
-Backend #71 and uploader #45 are merged (043b84fa667b00b432ccfccd735bf60cf339a310 and d9e4daadac7ef8a9dbb72ed801d0a278fe71c073). User screenshots show revised homepage, existing linked profile and retained draft in production. Registration email and sign-in were successful earlier. Automatic linking for a previously unlinked account, actual AI response, password recovery and account isolation remain unverified. Do not claim these passed. Private feedback on writing is a separate potential feature, not part of this visual task. Preserve existing unresolved email-security risks and refer to ACCEPTANCE.md and EMAIL_SECURITY_ACCEPTANCE.md. No changes to the registry are needed merely to record a visual task.
-
-
-## Implementation and local evidence — 29 November 2026
-
-Implemented on `task/active-section-ux` from task commit `cdc5af9`, based on fetched main
-`d9e4daadac7ef8a9dbb72ed801d0a278fe71c073`. Academy tabs use their existing five theme
-colors as solid selected fills, white text, an underline and a visible “Current” marker;
-inactive tabs stay neutral. The selected page has a matching subtle background and border.
-
-Workspace accents: Motivation `#386344` (leaf green), Report `#805329` (earth brown),
-Proposal `#9B4D21` (terracotta), Business `#3D5D7A` (slate blue), Question `#705477` (plum).
-Shared CSS variables connect each active button to its writing-panel tint, heading and actions.
-Existing `aria-current` navigation buttons retain native Enter/Space activation and gain
-`aria-controls`; the writing section is labelled by its heading. No ARIA tab-widget behavior
-or new persistence mechanism was introduced. The accent changes only when the existing editor
-successfully changes areas after saving.
-
-Fresh local checks:
-- `node scripts/check-portal.cjs --active-sections`: passed at 320/390/768/1024/1440px;
-  all five Academy sections and five workspace areas, selected labels/fills, white-text AA
-  contrast, matching headings/borders/tints, keyboard focus/activation, no horizontal overflow,
-  draft retention on switching and unchanged selection when saving fails. External traffic
-  is blocked; all account/draft responses use synthetic fixtures. Existing broader registration,
-  crop and login-lockout checks are skipped in this focused mode.
-- `node --test test/portal.test.cjs`: 3 passed; navigation registry, registration markup and
-  legacy token/programme redirects. Existing broader backend/email evidence was not repeated.
-- `git diff --check`: passed. Desktop donor and mobile business-area screenshots inspected;
-  generated screenshots remain ignored under `artifacts/portal-review/`.
-
-Changed runtime files: `shared/portal.css`, `shared/portal-nav.js`,
-`shared/student-workspace.js`, `student-account/index.html`. Extended the existing browser
-check rather than adding test infrastructure. No backend, schema, production settings or
-workflow metadata changed, so the existing workflow registry needs no update. Hosted acceptance
-and security risks listed above remain unresolved. Draft PR only; no merge or deployment.
+PR #46 merged at 1d04ed860077a5919d68bf63a71ad7ec0c520090; owner screenshot shows active purple tab and matching panel in production. Backend #71 and uploader #45 previously merged. Registration email/sign-in and existing linked profile/draft persistence observed. Actual AI response still not tested; automatic linking of previously unlinked account, password recovery and account isolation remain unverified. Private writing feedback is separate potential functionality, not authorized here. Prior signing-key risk remains unresolved. See existing ACCEPTANCE.md and EMAIL_SECURITY_ACCEPTANCE.md. Keep workflow-registry.csv sole inventory.
