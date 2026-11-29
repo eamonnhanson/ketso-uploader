@@ -2,13 +2,15 @@
 
 **Recommendation:** extend the existing Render code registry and public course endpoint first;
 keep PostgreSQL authoritative for identities, enrolments, reviewed work and points. Do not add
-a second content database or replace stable lesson keys. Resolve lesson 5 before publishing its
-new portal content. Integrated submission needs an authenticated bridge, not just embedded legacy forms.
+a second content database or replace stable lesson keys. Keep CO2 required under its existing key;
+inventory Composting separately, provisionally supplementary pending owner assessment approval.
+Integrated submission needs an authenticated bridge, not just embedded legacy forms.
 
 ## Evidence and limits (29 November 2026)
 
 Read-only inspection of fetched uploader main `1132e1f9bdd12fd9cdb81c29157e150b41f866dd`
 and backend main `043b84fa667b00b432ccfccd735bf60cf339a310`; task starts at `b2ca903`.
+Owner URL reconciliation uses task branch `a2cbaa9`; the code baselines above are unchanged.
 Pinned source links below identify the inspected versions. No production SQL, credentials,
 student records, inference, quiz submission or website changes were accessed/performed.
 Repository declarations are **not verified live schema/data**. Owner screenshots reported in
@@ -17,11 +19,15 @@ after #48; these do not close broader isolation, recovery, linking or adversaria
 
 Public web-reader evidence: [Academy][academy], [Forest Heroes][forest], [Tree Health][health]
 and [Erosion Control][erosion] were readable (the Forest Heroes extract reports a cached crawl).
-Direct shell retrieval of Forest Heroes returned HTTP 403; the web reader could not access
-`https://www.ketso.nl/sitemap.xml`. The directory extracts expose only Erosion's lesson anchor;
-search found Tree Health. Other lesson targets/embedded videos were not exposed. YouTube
-playback was not tested (Tree Health fetch throttled); Wayground targets returned “Connecting…”.
-Thus linked URLs below are observed targets, not playback/quiz-validity acceptance.
+The owner has now supplied all ten exact page/video URLs in CURRENT_TASK; these establish
+content mappings, not playback or assessment acceptance. Tree Health was readable again during
+reconciliation; Erosion was inaccessible on retry, so its embedded links below retain the earlier
+phase-1 observation. Six other Wix pages (Child Protection, Climate Change, Tree Planting,
+Composting, Soil Condition, Mulching) returned “not accessible” in the web reader; direct requests
+failed at the proxy tunnel with HTTP 403. This is an access limitation, not evidence of missing
+pages. Earlier sitemap access also failed. Welcome/CO2 IDs are extracted from owner URLs;
+playback was not tested. Earlier Tree Health video retrieval was throttled and Wayground returned
+“Connecting…”. Linked targets below are not playback/quiz-validity acceptance.
 
 ## Existing authorities and duplication
 
@@ -44,30 +50,55 @@ release/disabled-state entries are historical evidence, not authority to change 
 ## Online course map
 
 Order below is the existing backend `requiredLessons` order, matching the shared browser list.
-Titles are code labels; website labels differ as noted. **U** means unknown/unverified, not absent.
+Titles are code labels; website labels differ as noted. Page/video mappings are owner-supplied;
+Tree Health/Erosion embedded targets and assignments have earlier independent page evidence.
+**U** means unknown/unverified, not absent.
 “Legacy submission” means the common mechanism described below, not verified session authorization.
 
 | Order / stable lesson_key | Title / existing lesson URL | Video provider / URL or ID | Quiz URL | Practical assignment | Reflection / upload / progress |
 | --- | --- | --- | --- | --- | --- |
-| 1 `lesson_1_child_protection` | Child Protection; lesson URL U | U | U | U | Reflection prompts U; legacy submission, required key |
-| 2 `lesson_2_climate_change` | Climate Change; website label “Who says Climate Change is real?”; lesson URL U | U | U | U | Prompts U; legacy submission, required key |
+| 1 `lesson_1_child_protection` | Child Protection; [owner page][child] | U | U | U | Reflection prompts U; legacy submission, required key |
+| 2 `lesson_2_climate_change` | Climate Change; website label “Who says Climate Change is real?”; [owner page][climate] | U | U | U | Prompts U; legacy submission, required key |
 | 3 `lesson_3_tree_health` | Tree Health; [observed page][health] | YouTube `TEkXGsmbGX8`, https://www.youtube.com/watch?v=TEkXGsmbGX8 | https://wayground.com/join?gc=32399345 | Observe healthy/stressed tree; photo/video, or drawing/written observation if no nearby tree | Describe signs, condition, possible cause and first action. Page links generic uploader root; legacy submission, required key |
-| 4 `lesson_4_tree_planting` | Tree Planting; lesson URL U | U | U | U | Prompts U; legacy submission, required key |
-| 5 `lesson_5_carbon_dioxide_increase` | Carbon Dioxide Increase; lesson URL U; website instead numbers Composting as 5 | U | U | U | Prompts/mapping unresolved; retain required key and historical records |
-| 6 `lesson_6_soil_condition` | Soil Condition; lesson URL U | U | U | U | Prompts U; legacy submission, required key |
-| 7 `lesson_7_mulching` | Mulching; lesson URL U | U | U | U | Prompts U; legacy submission, required key |
+| 4 `lesson_4_tree_planting` | Tree Planting; [owner page][planting] | U | U | U | Prompts U; legacy submission, required key |
+| 5 `lesson_5_carbon_dioxide_increase` | Carbon Dioxide Increase; [owner direct video][co2]; website numbers separate Composting as 5 | YouTube Shorts `wRKVO4kCNkM`; [exact URL][co2] | U; none supplied | U | Prompts U; retain required key and historical records |
+| 6 `lesson_6_soil_condition` | Soil Condition; [owner page][soil] | U | U | U | Prompts U; legacy submission, required key |
+| 7 `lesson_7_mulching` | Mulching; [owner page][mulching] | U | U | U | Prompts U; legacy submission, required key |
 | 8 `lesson_8_erosion_control` | Erosion Control; [observed page][erosion] | YouTube `H6DFbBXP55M`, https://youtu.be/H6DFbBXP55M | https://wayground.com/join?gc=11792841 | Online practical exercise explicitly optional; observations/drawing/photo/short video accepted; avoid dangerous rain/gullies/roads | Explain erosion, soil risk and a locally useful protection method. Generic uploader root; required code key, although website describes score-growing participation |
 
-Non-assessed/uncertain material is kept separate:
-- `onboarding`: before lessons in browser list; not in requiredLessons. Existing photo onboarding;
-  website “Welcome” video/page URL and equivalence to this key are U. Do not make a portrait compulsory.
-- `tutor_question`, `evaluation`: after the eight lessons in browser list; accepted keys, not required.
-  No confirmed website lesson/video/quiz mappings. Questions have separate privacy workflows.
-- “Investors take, we build Sierra Leone” and “Landslide & Cotton Tree”: unnumbered website items,
-  no matching backend keys found. Treat as supplementary candidates pending owner confirmation.
-- “Do we cause Carbon Dioxide Increase”: unnumbered website item; possible relationship to code
-  lesson 5 or legacy CO2 key, **not established**. “Lesson 5: Composting” has no accepted Composting
-  key in either current registry. Do not fabricate a mapping, award completion, or renumber IDs.
+The other two owner-supplied items are separate from the eight required keys:
+
+| Item / proposed placement | Exact source | Video / quiz / assignment / reflection | Progress treatment |
+| --- | --- | --- | --- |
+| Welcome; introductory resource, no assigned lesson key | https://youtu.be/lxRHuofuU0c?si=2BZIaaohEJIjUwU6 | YouTube `lxRHuofuU0c`; quiz/assignment/reflection U, none supplied | Do not equate a video view with `onboarding` completion or require a portrait |
+| Composting; provisionally supplementary, assessment decision pending | https://www.ketso.nl/general-1 | Wix page; embedded video, quiz, assignment and reflection U | No existing Composting key; no new accepted key, required-list entry or points rule in this phase |
+
+This accounts for **all ten owner items: eight existing required lessons, Welcome and Composting**.
+“Do we cause Carbon Dioxide Increase” in the website directory is associated with the owner’s CO2
+item, not an additional lesson or a replacement for Composting. Proposed future mapping attaches
+the CO2 URL to `lesson_5_carbon_dioxide_increase` and keeps Composting separate. Website display
+position 5 does not authorize changing the code's required order. Supplementary is a conservative
+proposal, **not owner-approved assessment policy**. Even adding an accepted non-required key can
+change portal progress because its current query counts all approved keys; do not add one casually.
+
+Other existing non-required keys/material:
+
+- `onboarding`: before lessons in browser list; existing photo onboarding, not requiredLessons.
+  No established equivalence to the Welcome video. Do not make a portrait compulsory.
+- `tutor_question`, `evaluation`: after eight lessons; accepted, not required. No confirmed website
+  lesson/video/quiz mappings. Questions retain separate privacy workflows.
+- “Investors take, we build Sierra Leone” and “Landslide & Cotton Tree”: unnumbered directory
+  items outside the ten owner mappings, no matching backend keys; supplementary candidates only.
+
+### Remaining embedded-link gaps
+
+- **Six Wix pages:** Child Protection, Climate Change, Tree Planting, Composting, Soil Condition
+  and Mulching still need their actual video target/ID and quiz target extracted from a readable
+  page or owner export; assignment/reflection text is also unknown. Page URLs are no longer missing.
+- **Two Wix pages:** Tree Health and Erosion have observed video and quiz targets in the table.
+  Quiz availability/durable join links and video playback remain unverified; no quizzes submitted.
+- **Two direct videos:** Welcome and CO2 already have video URLs/IDs. No quiz or separate lesson
+  page was supplied for either; absence of a supplied link does not prove there is no quiz.
 
 The apparent discrepancy is real: both directory extracts number Composting as 5, whereas code
 requires Carbon Dioxide Increase. Tree Health and Erosion pages also retain an unrelated top
@@ -104,8 +135,10 @@ legacy, while leaving private draft/question behavior unchanged.
 
 ## Minimal design and implementation sequence (future authorization)
 
-1. **Content decisions first:** owner supplies missing published URLs/export and resolves lesson 5
-   and supplementary/required classification. Verify durable Wayground quiz links: observed join
+1. **Content decisions first:** recover the six inaccessible pages’ embedded targets/text from
+   readable pages or an owner export, and approve Composting assessment classification separately.
+   All ten source URLs are supplied; retain the CO2 key and current required order.
+   Verify durable Wayground quiz links: observed join
    codes may expire; no quiz-score webhook/integration is established. Confirm rights to reuse text,
    transcripts and video links. Unknown content remains unpublished or explicitly unavailable.
 2. **One content authority:** extend backend `api/academyCourses.js` with additive per-key lesson
@@ -150,11 +183,14 @@ question workflow. Reuse existing registry, portal, upload and privacy tests; no
 
 ## Owner decisions and phase-1 completion
 
-Requested only the missing published URLs or a link to a Wix content export for Welcome and
-lessons 1/2/4/5/6/7 plus CO2, and a decision on Composting versus CO2. No response received at
-report preparation. Also confirm assessed/supplementary classification and private-reflection
-policy before phase 2. These gaps block publishing a complete verified curriculum, not this
-inventory/design PR. Report is an evidence snapshot, **not a new executable registry**.
+The owner supplied all ten page/video URLs; the earlier URL request is resolved. The remaining
+content gaps are the six pages’ embedded targets/text and unverified external video/quiz behavior,
+not missing source mappings. Owner approval is still needed for Composting assessment status and
+private-reflection policy before their implementation. Keep all existing keys (including legacy
+CO2), required order, enrolments, reviewed work, points and privacy choices unchanged; do not
+reinterpret historical Composting submissions as CO2 or vice versa. No live historical rows were
+inspected. These gaps do not block completing the phase-1 inventory. This report is an evidence
+snapshot, **not a new executable registry**; workflow-registry.csv remains unchanged.
 
 Validation: pinned source paths/identifiers and documentation links checked; documentation-only
 diff and `git diff --check`. No runtime tests repeated. No production changes, new resources,
@@ -164,6 +200,12 @@ other acceptance gaps remain in [ACCEPTANCE.md](ACCEPTANCE.md) and
 
 [academy]: https://www.ketso.nl/academy
 [forest]: https://www.ketso.nl/copy-of-academy
+[child]: https://www.ketso.nl/copy-of-lesson-5-composting-3
+[climate]: https://www.ketso.nl/copy-of-lesson-5-composting-2
+[planting]: https://www.ketso.nl/copy-of-lesson-5-composting
+[co2]: https://youtube.com/shorts/wRKVO4kCNkM
+[soil]: https://www.ketso.nl/copy-of-lesson-1-child-protection
+[mulching]: https://www.ketso.nl/copy-of-lesson-1-child-protection-1
 [health]: https://www.ketso.nl/copy-of-lesson-5-composting-1
 [erosion]: https://www.ketso.nl/copy-of-lesson-1-child-protection-2
 [bc]: https://github.com/eamonnhanson/ptb-tree-map/blob/043b84fa667b00b432ccfccd735bf60cf339a310/api/academyCourses.js

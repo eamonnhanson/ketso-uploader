@@ -27,7 +27,8 @@ without a content migration. An authenticated submission bridge is a separate im
 dependency; initial legacy token lookup does not authenticate the subsequent write.
 
 Public extracts were partially accessible; direct HTML returned 403 and sitemap access failed.
-Missing published lesson URLs/export and the Composting decision were requested from the owner.
+The initial missing-URL request is resolved by the owner additions below; Composting assessment
+classification and inaccessible embedded content remain open (see reconciliation).
 No guessed URLs or mappings. Pinned source/link checks and documentation-only diff checks passed;
 no runtime suites repeated. No production data access or runtime/settings/website changes.
 Open a draft PR only; phase 2, merge and deployment remain unauthorized.
@@ -55,3 +56,22 @@ Keep previously discovered Tree Health and Erosion Control links with their evid
 - Lesson 8 — Erosion Control: https://www.ketso.nl/copy-of-lesson-1-child-protection-2
 
 All ten named content items now have owner-supplied page or video URLs. These two URLs supersede any conflicting inferred mappings. Embedded video IDs, quizzes and assignments still require verification where accessible. Preserve existing lesson keys and historical progress; no runtime changes authorized.
+
+## PR #49 inventory reconciliation — 29 November 2026
+
+Reconciled the existing report against all ten owner URLs at task commit `a2cbaa9`.
+Eight required lesson keys/order and all legacy associations remain unchanged; Welcome is an
+introductory resource and Composting is separately inventoried, provisionally supplementary
+pending owner approval. No new lesson key, completion rule, migration or runtime change.
+
+Six Wix pages remain inaccessible: Child Protection, Climate Change, Tree Planting, Composting,
+Soil Condition and Mulching. Their embedded video/quiz targets and assignment/reflection text
+remain unknown. Tree Health was readable again; Erosion's earlier observed video/quiz evidence
+is retained with the failed retry noted. Welcome and CO2 have direct owner video URLs/IDs;
+playback and quiz validity were not tested. All ten source mappings are supplied; no repeated
+request for lesson-page URLs is needed. See the report's remaining embedded-link gaps.
+
+Validation: exact owner URLs, existing key coverage, local documentation links and documentation-only
+diff checked; `git diff --check` passed. No runtime tests repeated because no relevant code changed.
+Update existing draft PR #49 only. Implementation, production writes, merge and deployment remain
+unauthorized; historical progress and current production settings are untouched.
