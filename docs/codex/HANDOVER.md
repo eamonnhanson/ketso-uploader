@@ -1,5 +1,18 @@
 # Release handover
 
+## Direct-launch direction — 29 November 2026
+
+Management rejects the temporary pilot and further test infrastructure. This supersedes the
+one-email/containment/automatic-shutoff proposal below. No allowlist will be implemented.
+Use [ACCEPTANCE.md](ACCEPTANCE.md) for concise production settings, essential checks and
+rollback. The optional PR #44 harness and remote D1 test remain deferred; no merge is needed
+for the already deployed feature. No code changes or passing-test reruns in this update.
+
+Canonical portal registration/profile completion and recovery are now explicit launch checks;
+legacy token linking alone is insufficient. Actual account isolation and actual AI remain
+essential. Owner-declined signing-key rotation remains unresolved, with a distinct management
+public-launch risk decision required. No activation/deploy/email authority was exercised here.
+
 ## Practical launch priority — 29 November 2026
 
 Owner directs practical acceptance over further infrastructure. The optional 62-row remote

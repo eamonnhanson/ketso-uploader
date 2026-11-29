@@ -1,5 +1,10 @@
 # Isolated Stage 4 harness
 
+> Superseded direction: management now chooses [direct production activation](ACCEPTANCE.md).
+> Pilot/allowlist requirements and the optional remote D1 test below are not launch requirements.
+> Retain this as historical/reference detail only; do not execute or extend test infrastructure.
+
+
 > Priority update — 29 November 2026: use [practical launch acceptance](ACCEPTANCE.md).
 > The optional 62-row remote D1 run and further test infrastructure are DEFERRED.
 > Reuse passing tests and completed operator checks. The detail below is reference material,
