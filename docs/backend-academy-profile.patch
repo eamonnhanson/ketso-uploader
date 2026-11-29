@@ -1,0 +1,122 @@
+diff --git a/api/academyPortal.js b/api/academyPortal.js
+index dc60256..c32d2b5 100644
+--- a/api/academyPortal.js
++++ b/api/academyPortal.js
+@@ -12,6 +12,18 @@ export function verifyPortalRequest(req,env=process.env,clock=Date.now){
+  if(req.body.issuer!==issuer||!/^[-a-f0-9]{36}$/.test(req.body.subject||''))throw fail(401,'Invalid service identity.');
+  return req.body;
+ }
++// Portraits remain in PostgreSQL; only an explicit portal replacement takes precedence.
++async function canonicalPortrait(client,id,publicOnly=false){
++ const r=await client.query(`SELECT to_jsonb(p) AS photo FROM photo_uploads_review p WHERE academy_student_id=$1
++ AND (to_jsonb(p)->>'lesson_key'='onboarding' OR to_jsonb(p)->>'category' IN ('student_onboarding','academy_onboarding') OR to_jsonb(p)->>'upload_context'='academy_onboarding')
++ AND COALESCE(to_jsonb(p)->>'file_type','image')='image'
++ AND COALESCE(to_jsonb(p)->>'review_status','') NOT IN ('rejected','deleted')
++ ORDER BY to_jsonb(p)->>'created_at_utc' DESC NULLS LAST,to_jsonb(p)->>'id' DESC LIMIT 1`,[id]);
++ const p=r.rows[0]?.photo;
++ const visible=p?.public_gallery_status==='public'&&(p?.verification_status==='approved'||p?.review_status==='approved');
++ const url=p?.cropped_file_url||p?.original_file_url;
++ return {photo_url:(!publicOnly||visible)&&typeof url==='string'&&/^https:\/\//.test(url)?url:null,visible};
++}
+ export function createAcademyPortalRouter(pool,env=process.env){
+  const router=Router();
+  router.post('/:action',async(req,res)=>{
+@@ -20,12 +32,34 @@ export function createAcademyPortalRouter(pool,env=process.env){
+   try{
+    const b=verifyPortalRequest(req,env),action=req.params.action;
+    client=await pool.connect();
+-   if(action==='register'){
++   if(action==='connect'||action==='register'){
++    // Only the signed service can assert this; the uploader derives it from its verified session.
++    if(b.email_verified!==true||typeof b.email!=='string'||b.email!==b.email.trim().toLowerCase())throw fail(403,'Verify your account email before linking.');
++    await client.query('BEGIN');
++    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('academy-email:'||$1,0))",[b.email]);
++    const matches=await client.query(`SELECT s.id::text,s.full_name,COALESCE(NULLIF(s.upload_token,''),(SELECT e.enrollment_token FROM academy_course_enrollments e WHERE e.academy_student_id=s.id AND e.enrollment_token IS NOT NULL ORDER BY e.enrolled_at LIMIT 1)) AS upload_token FROM academy_students s WHERE lower(trim(s.email))=$1`,[b.email]);
++    if(matches.rows.length>1)throw fail(409,'Multiple profiles match this email. Contact staff to resolve your identity.');
++    const existing=matches.rows[0];
++    if(action==='connect'){
++     if(!existing)throw fail(404,'No existing Academy profile. Choose your registration preferences.');
++     const prior=await client.query('SELECT academy_student_id::text,verified_email FROM academy_portal_accounts WHERE issuer=$1 AND subject=$2',[b.issuer,b.subject]);
++     if(prior.rows.length){
++      const a=prior.rows[0];
++      if(a.verified_email!==b.email||a.academy_student_id!==existing.id||(b.expected_id&&b.expected_id!==existing.id))throw fail(409,'Identity conflict. Contact staff.');
++      await client.query('COMMIT');return res.json({ok:true,student_id:existing.id});
++     }
++     const portrait=await canonicalPortrait(client,existing.id);
++     Object.assign(b,{name:existing.full_name,courses:[],consent:portrait.visible===true,photo_key:null,request_id:b.subject});
++    }
++    // Keep legacy SQL token protection. Resolve proof internally only after verified, unique email matching.
++    b.token=existing?.upload_token||null;
++
+     if(typeof b.email!=='string'||typeof b.name!=='string'||!Array.isArray(b.courses)||typeof b.consent!=='boolean'||!/^[-a-f0-9]{36}$/.test(b.request_id||''))throw fail(400,'Invalid registration.');
+     if(b.photo_key!==null&&!/^portrait\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.jpg$/.test(b.photo_key||''))throw fail(400,'Invalid photograph.');
+     const {token,expected_id,...stable}=b;
+     const hash=createHash('sha256').update(JSON.stringify(stable)).digest('hex');
+     const r=await client.query('SELECT register_academy_portal($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS result',[b.issuer,b.subject,b.email,b.name,b.courses,b.token||null,b.consent,b.photo_key,b.request_id,hash,b.expected_id||null]);
++    await client.query('COMMIT');
+     return res.json({ok:true,...r.rows[0].result});
+    }
+    if(action==='public-profiles'){
+@@ -44,8 +78,10 @@ export function createAcademyPortalRouter(pool,env=process.env){
+    if(action==='public-photo'){
+     if(!/^[0-9]+$/.test(b.student_id||''))throw fail(404,'Not found.');
+     const rows=await client.query('SELECT photo_key FROM academy_portal_accounts WHERE academy_student_id=$1 AND public_profile=true',[b.student_id]);
+-    if(!rows.rows[0]?.photo_key)throw fail(404,'Not found.');
+-    return res.json({ok:true,photo_key:rows.rows[0].photo_key});
++    if(!rows.rows.length)throw fail(404,'Not found.');
++    const portrait=rows.rows[0].photo_key?{}:await canonicalPortrait(client,b.student_id,true);
++    if(!rows.rows[0].photo_key&&!portrait.photo_url)throw fail(404,'Not found.');
++    return res.json({ok:true,photo_key:rows.rows[0].photo_key,photo_url:portrait.photo_url||null});
+    }
+    const link=await client.query('SELECT * FROM academy_portal_accounts WHERE issuer=$1 AND subject=$2',[b.issuer,b.subject]);
+    if(!link.rows.length)throw fail(404,'Academy profile is not linked.');
+@@ -63,12 +99,13 @@ export function createAcademyPortalRouter(pool,env=process.env){
+    const student=await client.query('SELECT id::text,full_name FROM academy_students WHERE id=$1',[a.academy_student_id]);
+    const courses=await client.query('SELECT course_key,cohort,status,enrollment_token FROM academy_course_enrollments WHERE academy_student_id=$1 ORDER BY enrolled_at',[a.academy_student_id]);
+    const progress=await client.query("SELECT COALESCE(course_key,'online_tree_planting') AS course_key,count(DISTINCT lesson_key)::int AS approved_lessons,COALESCE(sum(points_awarded),0)::int AS points FROM photo_uploads_review WHERE academy_student_id=$1 AND review_status='approved' GROUP BY COALESCE(course_key,'online_tree_planting')",[a.academy_student_id]);
+-   return res.json({ok:true,student:student.rows[0],enrolments:courses.rows,progress:progress.rows,public_profile:a.public_profile,photo_key:a.photo_key,revision:a.revision});
++   const portrait=a.photo_key?{}:await canonicalPortrait(client,a.academy_student_id);
++   return res.json({ok:true,photo_url:portrait.photo_url||null,student:student.rows[0],enrolments:courses.rows,progress:progress.rows,public_profile:a.public_profile,photo_key:a.photo_key,revision:a.revision});
+   }catch(e){
+    if(client)await client.query('ROLLBACK').catch(()=>{});
+    const status=e.status||({'42501':403,'23505':409,'22023':400}[e.code])||503;
+    // No SQL messages, identity, request body, signatures or tokens in logs/responses.
+-   res.status(status).json({error:e.status?e.message:status===403?'Use your personal course token to link your existing profile.':status===409?'Identity or request conflict. Contact staff.':'Academy integration is unavailable.'});
++   res.status(status).json({error:e.status?e.message:status===403?'Your verified identity could not be linked. Contact staff.':status===409?'Identity or request conflict. Contact staff.':'Academy integration is unavailable.'});
+   }finally{client?.release();}
+  });
+  return router;
+diff --git a/test/academyPortal.test.js b/test/academyPortal.test.js
+index 3e90223..87f1aa3 100644
+--- a/test/academyPortal.test.js
++++ b/test/academyPortal.test.js
+@@ -49,6 +49,29 @@ test('synthetic PostgreSQL: migration, multi-course registration, replay, secure
+  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+  const api=async(action,fields={})=>{const body=JSON.stringify({issuer:'synthetic',subject:fields.subject||'11111111-1111-4111-8111-111111111111',...fields}),timestamp=String(Date.now()),path='/api/academy-portal/'+action;return fetch('http://127.0.0.1:'+server.address().port+path,{method:'POST',headers:{'Content-Type':'application/json','X-Academy-Timestamp':timestamp,'X-Academy-Signature':createHmac('sha256',secret).update(`${timestamp}\nPOST\n${path}\n${body}`).digest('hex')},body});};
+  try{
++  await db.exec(`ALTER TABLE photo_uploads_review ADD COLUMN cropped_file_url text, ADD COLUMN public_gallery_status text, ADD COLUMN verification_status text, ADD COLUMN created_at_utc timestamptz;
++   INSERT INTO academy_students(full_name,email,upload_token) VALUES('Returning Learner','returning@example.invalid','internal-proof');
++   INSERT INTO photo_uploads_review(academy_student_id,lesson_key,cropped_file_url,public_gallery_status,verification_status,review_status,points_awarded) SELECT id,'onboarding','https://photos.example.invalid/portrait.jpg','public','approved','approved',17 FROM academy_students WHERE email='returning@example.invalid';`);
++  const identity={subject:'44444444-4444-4444-8444-444444444444',email:'returning@example.invalid',email_verified:true};
++  assert.equal((await api('connect',{...identity,email_verified:false})).status,403);
++  const connected=await api('connect',identity);assert.equal(connected.status,200);
++  const linked=await connected.json();
++  assert.equal((await api('connect',identity)).status,200,'retry is idempotent');
++  const profile=await (await api('profile',{subject:identity.subject})).json();
++  assert.equal(profile.student.full_name,'Returning Learner');assert.equal(profile.photo_url,'https://photos.example.invalid/portrait.jpg');assert.equal(profile.public_profile,true);assert.equal(profile.progress[0].points,17);assert.deepEqual(profile.enrolments,[]);
++  assert.equal((await api('connect',{...identity,subject:'55555555-5555-4555-8555-555555555555'})).status,409);
++  assert.equal((await api('connect',{...identity,email:'unknown@example.invalid'})).status,404);
++  await db.query("INSERT INTO academy_students(full_name,email,upload_token) VALUES('Duplicate','returning@example.invalid','different-proof')");
++  assert.equal((await api('connect',identity)).status,409);
++  assert.equal((await api('profile-update',{subject:identity.subject,name:'Returning Learner',consent:false,revision:0})).status,200);
++  assert.equal((await api('public-photo',{student_id:linked.student_id})).status,404,'privacy withdrawal gates canonical portrait');
++  assert.equal((await (await api('profile',{subject:identity.subject})).json()).photo_url,'https://photos.example.invalid/portrait.jpg','omission preserves canonical portrait');
++  await db.query("INSERT INTO academy_students(full_name,email,upload_token) VALUES('Original name','register-existing@example.invalid','internal-only')");
++  const register={subject:'66666666-6666-4666-8666-666666666666',email:'register-existing@example.invalid',email_verified:true,name:'Do not overwrite',courses:['online_tree_planting'],consent:false,photo_key:null,request_id:'77777777-7777-4777-8777-777777777777'};
++  assert.equal((await api('register',{...register,email_verified:false})).status,403);
++  assert.equal((await api('register',register)).status,200,'verified registration links without a student-supplied token');
++  assert.equal((await api('register',register)).status,200,'registration retry stays idempotent');
++  assert.equal((await (await api('profile',{subject:register.subject})).json()).student.full_name,'Original name');
+   assert.equal((await api('profile',{subject:'99999999-9999-4999-8999-999999999999'})).status,404);
+   assert.equal((await api('public-photo',{student_id:first.student_id})).status,404);
+   assert.deepEqual(await (await api('public-profile',{student_id:first.student_id})).json(),{managed:true,visible:false});

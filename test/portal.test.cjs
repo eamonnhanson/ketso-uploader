@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const R=require('../shared/portal-registry.js');
 test('one navigation registry supplies exactly five matching destinations and canonical legacy course keys',()=>{
  assert.equal(R.entries.length,5);assert.equal(new Set(R.entries.map(x=>x.href)).size,5);
- assert.deepEqual(R.entries.map(x=>x.color),['#203A29','#7D552C','#CF6600','#547D60','#414740']);
+ assert.deepEqual(R.entries.map(x=>x.color),['#24563D','#805329','#B65C16','#326B73','#414B43']);
  assert.deepEqual(R.entries.filter(x=>x.course).map(x=>x.course),['online_tree_planting','arboriculture_1','donor_investor_funding']);
  assert.ok(!R.entries.some(x=>x.href==='/'));
  for(const x of R.entries)assert.ok(fs.existsSync(path.join(__dirname,'..',x.href,'index.html')));

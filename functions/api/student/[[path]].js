@@ -135,8 +135,9 @@ export async function onRequest(context){
   }
   if(path[0]==='portal'&&method==='GET'&&['public-profiles','public-profile','public-photo'].includes(path[1])){
    check(portalReady(env,staging),'Academy integration is unavailable.',503);
-   const data=await academyCall(env,'00000000-0000-0000-0000-000000000000',path[1],{course:url.searchParams.get('course'),student_id:path[2]});
+   const data=await academyCall(env,'00000000-0000-0000-0000-000000000000',path[1],{course:url.searchParams.get('course'),student_id:path[2],...(path[1]==='public-photo'?{photo_url_supported:true}:{})});
    if(path[1]!=='public-photo')return response(data);
+   if(!data.photo_key&&/^https:\/\//.test(data.photo_url||''))return new Response(null,{status:302,headers:{Location:data.photo_url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
    const object=await env.STUDENT_PRIVATE_FILES.get(data.photo_key);check(object,'Photograph not found.',404);
    return new Response(object.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }
