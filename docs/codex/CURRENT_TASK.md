@@ -1,13 +1,25 @@
 # Current task
 
-Implement and locally test an isolated Stage 4 email acceptance harness using existing staging
-infrastructure, record Stage 2 owner evidence and declined signing-key rotation, open a draft PR.
-Base: fetched main `c98c0fe` (PR #43). No application route or production workflow changes.
+Continue on draft PR #44: prepare execution against existing `ketso-student-staging`,
+identify credential availability without exposing values, and verify isolation/retention scope.
+Reviewed implementation commit: `70417b446c81d05dc12753a0d749d0b5dd2e06bf`; fetched main
+remains `c98c0fe`. This continuation changes documentation only.
 
-Authorized: harness implementation, local synthetic tests, documentation, branch push and draft
-PR. Not authorized: merge, deploy, production activation, real email, publication, live database
-writes, setting/connection/secret changes. The optional existing-staging-D1 adapter is prepared
-but NOT executed. Keep both application flags false; do not alter Zap activation state.
+Authorized: read-only preparation and PR updates. Remote writes still require separate approval.
+No merge, deployment, email, activation, publication, live database writes, credential creation,
+permission changes or settings changes. The remote CLI is NOT a read-only preflight command.
+
+Readiness on 29 November 2026: no required KETSO_STAGE4 or standard Cloudflare credential
+variables are present; environment metadata has no secret/identity bindings. Network policy
+excludes api.cloudflare.com. No values were exposed and no remote request was attempted.
+Actual database UUID/isolation and token authority therefore remain unverified. The existing
+locally tested guards are confirmed by code inspection, not claimed as live verification.
+
+Exact operator sequence and proposed one-run 62-row retention scope are in
+[EMAIL_STAGE4_HARNESS.md](EMAIL_STAGE4_HARNESS.md#execution-readiness--29-november-2026).
+Before write approval: select a permitted host, verify staging vs production UUIDs/bindings,
+identify/inject an existing approved D1 credential, inspect schema, and name the operator,
+retention custodian/review date and private report destination. No automatic cleanup or rerun.
 
 Owner confirms Stage 2 checks complete: Cloudflare c98c0fe, Zapier v3 published, production
 bindings confirmed, agentic management off, webhook secret updated. Signing-key rotation was

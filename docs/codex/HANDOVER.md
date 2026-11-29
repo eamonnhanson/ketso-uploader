@@ -1,5 +1,17 @@
 # Release handover
 
+## Existing-D1 execution preparation — 29 November 2026
+
+PR #44 remains draft, unmerged, with runtime implementation at `70417b4`. Presence-only
+checks found no runner/standard Cloudflare credentials or environment secret/identity bindings;
+api.cloudflare.com is excluded by the enforced network policy. No remote request was made.
+Live UUID, token authority and binding isolation remain unverified; reuse the existing tested
+code guards without treating them as remote evidence. See the runbook's
+[operator sequence and retention scope](EMAIL_STAGE4_HARNESS.md#execution-readiness--29-november-2026).
+The proposal is one 62-row synthetic run, retained until a separately reviewed cleanup decision;
+evidence custodian and review date must be recorded before approving writes. No runtime changes
+or regression reruns were needed for this preparation. Production signing-key risk stays open.
+
 ## Owner-confirmed Stage 2 update — 28 November 2026
 
 The owner reports Stage 2 operator checks complete: Cloudflare at `c98c0fe`, Zapier v3
