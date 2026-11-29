@@ -31,3 +31,20 @@ Missing published lesson URLs/export and the Composting decision were requested 
 No guessed URLs or mappings. Pinned source/link checks and documentation-only diff checks passed;
 no runtime suites repeated. No production data access or runtime/settings/website changes.
 Open a draft PR only; phase 2, merge and deployment remain unauthorized.
+
+## Owner-provided lesson links — 29 November 2026
+
+These mappings are supplied by the owner, not independently validated. Preserve exact URLs; distinguish direct video URLs from Wix lesson pages. Inspect content where accessible; if Wix remains blocked, record embedded video/quiz/assignment fields as unknown rather than inventing them.
+
+| Lesson | URL |
+|---|---|
+| Welcome | https://youtu.be/lxRHuofuU0c?si=2BZIaaohEJIjUwU6 |
+| Child Protection | https://www.ketso.nl/copy-of-lesson-5-composting-3 |
+| Climate Change | https://www.ketso.nl/copy-of-lesson-5-composting-2 |
+| Tree Planting | https://www.ketso.nl/copy-of-lesson-5-composting |
+| Composting | https://www.ketso.nl/general-1 |
+| Carbon Dioxide Increase | https://youtube.com/shorts/wRKVO4kCNkM |
+| Soil Condition | https://www.ketso.nl/copy-of-lesson-1-child-protection |
+| Mulching | https://www.ketso.nl/copy-of-lesson-1-child-protection-1 |
+
+Keep previously discovered Tree Health and Erosion Control links with their evidence. Composting and Carbon Dioxide Increase should be inventoried separately as distinct content; retain existing Carbon Dioxide lesson_key and all historical associations. Whether Composting becomes an additional assessed lesson or supplementary content is not yet owner-approved; propose a mapping after inspecting existing keys and scoring rules. No renumbering, migrations or runtime changes in phase 1. Complete the report with explicit gaps if inaccessible; do not block the inventory on missing embedded links.
