@@ -603,3 +603,55 @@ test('canonical public photos opt into backend URL support and retain no-store r
  global.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).photo_url_supported,true);return Response.json({ok:true,photo_key:null,photo_url:'https://photos.example.invalid/portrait.jpg'});};
  try{const r=await f.call('portal/public-photo/101');assert.equal(r.status,302);assert.equal(r.headers.get('Location'),'https://photos.example.invalid/portrait.jpg');assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');}finally{global.fetch=original;}
 });
+
+test('AI disables thinking and classifies bounded completion failures without logging content',async t=>{
+ const {answerQuestion}=await import('../functions/_shared/student-content.js');
+ const logs=[];t.mock.method(console,'warn',(...args)=>logs.push(args));
+ const secret='PRIVATE prompt answer reasoning provider detail';
+ const run=async output=>{
+  let calls=0;
+  const result=await answerQuestion({KETSO_APPROVED_INFORMATION:secret,AI:{async run(_model,input){
+   calls++;assert.deepEqual(input.chat_template_kwargs,{enable_thinking:false});assert.equal(input.max_completion_tokens,700);
+   assert.equal(input.stream,false);assert.equal(input.store,false);assert.equal(input.temperature,.2);
+   return output;
+  }}},{text:secret});assert.equal(calls,1);return result;
+ };
+ for(const [output,code] of [
+  [{choices:[{finish_reason:'length',message:{content:null,reasoning_content:secret}}]},'completion_limit'],
+  [{choices:[{finish_reason:'length',message:{content:secret}}]},'completion_limit'],
+  [{choices:[{finish_reason:'content_filter',message:{content:secret}}]},'content_filtered'],
+  [{choices:[{finish_reason:'stop',message:{refusal:secret,content:secret}}]},'refused'],
+  [{choices:[{finish_reason:'stop',message:{content:secret,tool_calls:[{arguments:secret}]}}]},'unexpected_tool_call'],
+  [{choices:[{finish_reason:'tool_calls',message:{content:secret}}]},'unexpected_finish'],
+  [{choices:[{finish_reason:secret,message:{content:secret}}]},'unexpected_finish'],
+  [{choices:[{finish_reason:'stop',message:{content:'  ',reasoning_content:secret}}]},'empty_content'],
+  [{choices:[{finish_reason:'stop',message:{content:null}}],response:secret},'invalid_content'],
+  [{choices:[],response:secret},'invalid_response'],
+  [{result:{choices:[{message:{content:secret}}]}},'invalid_content']
+ ]){
+  const before=logs.length;assert.deepEqual(await run(output),{status:'failed',answer:null});
+  assert.deepEqual(logs.slice(before),[['student_ai',code]]);
+ }
+ for(const output of [{choices:[{finish_reason:'stop',message:{role:'assistant',content:'Educational answer.',refusal:null,reasoning_content:secret}}]},{response:'Educational answer.'}]){
+  const before=logs.length;const result=await run(output);assert.equal(result.status,'generated');assert.match(result.answer,/Educational answer/);assert.doesNotMatch(result.answer,/PRIVATE/);assert.equal(logs.length,before);
+ }
+ for(const [status,code] of [[403,'provider_access_denied'],[429,'provider_rate_limited'],[504,'provider_timeout'],[500,'provider_request_failed'],[secret,'provider_request_failed']]){
+  let calls=0;const before=logs.length;
+  const result=await answerQuestion({KETSO_APPROVED_INFORMATION:secret,AI:{async run(){calls++;throw Object.assign(Error(secret),{status});}}},{text:secret});
+  assert.deepEqual(result,{status:'failed',answer:null});assert.equal(calls,1);assert.deepEqual(logs.slice(before),[['student_ai',code]]);
+ }
+ assert.doesNotMatch(JSON.stringify(logs),/PRIVATE/);
+});
+
+test('AI completion-limit failure persists privately and refreshing does not retry inference',async()=>{
+ const f=fixture(),cookie=await f.user();let calls=0;
+ Object.assign(f.env,{KETSO_APPROVED_INFORMATION:'Synthetic approved information',AI:{async run(){calls++;return {choices:[{finish_reason:'length',message:{content:null,reasoning_content:'Never persist reasoning'}}]};}}});
+ await f.draft(cookie,'question',{text:'Synthetic question',files:[],answers:[]});
+ const id=crypto.randomUUID();assert.equal((await f.call('submit',{cookie,body:{id,area:'question',revision:1,publish:false}})).status,200);
+ const row=f.sqlite.prepare('SELECT * FROM student_submissions WHERE id=?').get(id);
+ assert.equal(row.ai_status,'failed');assert.equal(row.ai_answer,null);assert.equal(row.public,0);assert.equal(row.reviewed,0);assert.match(row.content,/Synthetic question/);
+ f.sqlite.prepare('UPDATE student_submissions SET staff_answer=? WHERE id=?').run('Retained staff correction',id);
+ const refreshed=await (await f.call('me',{cookie})).json();assert.equal(refreshed.submissions[0].ai_status,'failed');assert.equal(refreshed.submissions[0].staff_answer,'Retained staff correction');
+ await f.call('submit',{cookie,body:{id,area:'question',revision:1,publish:false}});assert.equal(calls,1);
+ assert.doesNotMatch(JSON.stringify(refreshed),/Never persist reasoning|student_ai|completion_limit/);
+});
