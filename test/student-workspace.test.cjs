@@ -574,3 +574,24 @@ test('lost authorization result after durable commit fails closed without releas
  assert.equal((await authorize(f,p)).status,409);
  assert.equal((await (await f.call('email/status',{body:{receipt}})).json()).retry_allowed,false);
 });
+
+
+test('optional portrait registration and automatic linking use only the verified session identity',async()=>{
+ const f=fixture();f.sqlite.exec(readFileSync(path.join(__dirname,'../docs/sql/003_student_registration_intents.sql'),'utf8'));
+ Object.assign(f.env,{ACADEMY_PORTAL_ENABLED:'true',ACADEMY_PORTAL_SECRET:'synthetic-service-secret-not-real-000000000',ACADEMY_PORTAL_ISSUER:'synthetic'});
+ const body={email:'no-photo@example.test',password,name:'No Photo',courses:[],publicProfileConsent:false};
+ assert.equal((await f.call('portal/register',{body})).status,202);
+ assert.equal(f.objects.size,0);assert.equal(f.sqlite.prepare('SELECT photo_key FROM student_registration_intents').get().photo_key,'');
+ assert.equal((await f.call('portal/connect',{body:{email_verified:true,email:body.email}})).status,401);
+ const token=f.mail.at(-1).text.match(/verify=([a-f0-9]+)/)[1];await f.call('auth/verify',{body:{token,password,name:body.name}});
+ const cookie=await f.login(body.email),original=global.fetch;
+ global.fetch=async(url,options)=>{const b=JSON.parse(options.body);assert.equal(b.email,body.email);assert.equal(b.email_verified,true);if(url.endsWith('/register'))assert.equal(b.photo_key,null);return Response.json({student_id:'301'});};
+ try{
+  assert.equal((await f.call('portal/complete',{cookie,body:{confirm:true,consent:false}})).status,200);
+  assert.equal((await f.call('portal/connect',{cookie,body:{email:'victim@example.test',subject:crypto.randomUUID()}})).status,200);
+  assert.equal(f.sqlite.prepare('SELECT legacy_student_id FROM student_accounts').get().legacy_student_id,'301');
+  global.fetch=async()=>Response.json({student_id:'999'});
+  assert.equal((await f.call('portal/connect',{cookie,body:{}})).status,409);
+  assert.equal(f.sqlite.prepare('SELECT legacy_student_id FROM student_accounts').get().legacy_student_id,'301');
+ }finally{global.fetch=original;}
+});

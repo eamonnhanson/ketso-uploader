@@ -56,3 +56,10 @@ Never clear authorized attempts or resend uncertain delivery. Reconcile callback
 real provider evidence under appropriate authorization. Do not restore unsigned dispatch
 while email is enabled or rotate the AES key blindly. A signing key reportedly shared in chat
 needs replacement before activation; no key is recorded or rotated by this task.
+
+## Registration and portal UX candidate — 2026-11-29
+
+See [CURRENT_TASK.md](CURRENT_TASK.md) for current scope, local evidence and the required
+backend patch. This feature branch changes no deployed status or provider settings. The optional
+PR #44 remote D1 harness remains deferred. The owner-declined signing-key rotation is still
+an unresolved security risk; this registration change does not mitigate it.
