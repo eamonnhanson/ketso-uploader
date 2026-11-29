@@ -1,5 +1,12 @@
 # KETSO production email workflow replacement
 
+> Latest owner update supersedes older draft-only status below: Zapier v3 is published,
+> Cloudflare is at `c98c0fe`, Stage 2 checks are complete and both application flags
+> remain false. Signing-key rotation was declined; risk remains unresolved. See
+> [current evidence](../codex/HANDOVER.md) and the [isolated harness](../codex/EMAIL_STAGE4_HARNESS.md).
+> Publication is not proof of Zap activation or delivery; no changes to production are authorized here.
+
+
 > Application PRs #40/#41 are merged and Cloudflare deployment checks passed at
 > main `485248f`. This source artifact is still distinct from hosted workflow publication.
 > Fresh baseline regression: 173 passed; optional official MemoryClient and hosted checks

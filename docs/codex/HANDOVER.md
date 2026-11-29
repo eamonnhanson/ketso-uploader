@@ -1,5 +1,71 @@
 # Release handover
 
+## Direct-launch direction — 29 November 2026
+
+Management rejects the temporary pilot and further test infrastructure. This supersedes the
+one-email/containment/automatic-shutoff proposal below. No allowlist will be implemented.
+Use [ACCEPTANCE.md](ACCEPTANCE.md) for concise production settings, essential checks and
+rollback. The optional PR #44 harness and remote D1 test remain deferred; no merge is needed
+for the already deployed feature. No code changes or passing-test reruns in this update.
+
+Canonical portal registration/profile completion and recovery are now explicit launch checks;
+legacy token linking alone is insufficient. Actual account isolation and actual AI remain
+essential. Owner-declined signing-key rotation remains unresolved, with a distinct management
+public-launch risk decision required. No activation/deploy/email authority was exercised here.
+
+## Practical launch priority — 29 November 2026
+
+Owner directs practical acceptance over further infrastructure. The optional 62-row remote
+D1 test is deferred; its missing credentials/network access are no longer the immediate task.
+Reuse existing 181 passing tests/16 local scenarios and Stage 2 operator evidence. No tests
+were repeated and no runtime code was changed for this planning update.
+
+[ACCEPTANCE.md](ACCEPTANCE.md) now provides the one-identity sequence: normal registration
+request is the one-email end-to-end test, verification/login completes registration, then
+legacy profile linking, private draft/file checks, three actual AI questions and one staff
+correction. Portal remains false; email returns false after delivery is accounted for.
+No step has been executed or approved merely by preparing it. Existing app has no recipient
+allowlist; verified access containment remains required before a live window. Canonical
+Academy registration/enrolment and consent acceptance are separate from legacy linking.
+
+Signing-key rotation remains declined and unresolved. Do not infer risk acceptance for
+activation, skip privacy checks or claim hosted retry behavior from a successful email.
+Keep all prior deployment/operator observations below as historical evidence.
+
+## Existing-D1 execution preparation — 29 November 2026
+
+PR #44 remains draft, unmerged, with runtime implementation at `70417b4`. Presence-only
+checks found no runner/standard Cloudflare credentials or environment secret/identity bindings;
+api.cloudflare.com is excluded by the enforced network policy. No remote request was made.
+Live UUID, token authority and binding isolation remain unverified; reuse the existing tested
+code guards without treating them as remote evidence. See the runbook's
+[operator sequence and retention scope](EMAIL_STAGE4_HARNESS.md#execution-readiness--29-november-2026).
+The proposal is one 62-row synthetic run, retained until a separately reviewed cleanup decision;
+evidence custodian and review date must be recorded before approving writes. No runtime changes
+or regression reruns were needed for this preparation. Production signing-key risk stays open.
+
+## Owner-confirmed Stage 2 update — 28 November 2026
+
+The owner reports Stage 2 operator checks complete: Cloudflare at `c98c0fe`, Zapier v3
+published, production bindings confirmed, agentic management off and webhook secret updated.
+Both `ACADEMY_PORTAL_ENABLED` and `STUDENT_EMAIL_ENABLED` remain false. These are owner
+attestations, not a fresh remote inspection by this implementation task. Publication alone
+is not proof that the Zap is enabled or that any email was sent; current Zap activation state
+was not separately specified. Earlier “draft only” notes below are historical.
+
+The owner declined signing-key rotation. **Unresolved risk:** the previously chat-exposed
+signing key remains potentially compromised; webhook-secret update does not establish HMAC
+key replacement. Bearer authentication and registry claims remain independent controls, not
+proof the signing key is safe. Do not rotate it against the owner's decision or mark this
+risk resolved. Production activation remains unauthorized. Fresh synthetic harness keys
+are independent, so local work does not reuse that key or require production configuration.
+
+Current work: [isolated Stage 4 harness](EMAIL_STAGE4_HARNESS.md), implemented locally with
+an optional existing-staging-D1 adapter. No remote harness run, deploy, email or secret
+change was performed. Hosted Relay/retry behavior and full Stage 4 acceptance remain distinct
+from Stage 2's owner-confirmed completion. Exact deployed IDs/source hash/runtime versions
+should be attached to future operator evidence rather than inferred from this report.
+
 ## Evidence baseline
 
 Evidence reviewed for application main `485248f4d658fff4d0d6f32e691b56f4053911ec`.

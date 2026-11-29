@@ -1,5 +1,12 @@
 # Student email authorization v2 — draft security release
 
+> Latest owner update supersedes older draft-only status below: Zapier v3 is published,
+> Cloudflare is at `c98c0fe`, Stage 2 checks are complete and both application flags
+> remain false. Signing-key rotation was declined; risk remains unresolved. See
+> [current evidence](codex/HANDOVER.md) and the [isolated harness](codex/EMAIL_STAGE4_HARNESS.md).
+> Publication is not proof of Zap activation or delivery; no changes to production are authorized here.
+
+
 > Current status reconciliation: application main `485248f` includes merged PRs #38,
 > #40 and #41; exact-SHA Cloudflare deployment checks for #40/#41 passed.
 > The sections below retain historical preparation and approval records, not current

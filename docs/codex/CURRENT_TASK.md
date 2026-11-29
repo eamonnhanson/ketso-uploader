@@ -1,28 +1,33 @@
 # Current task
 
-Prepare the [controlled email security acceptance procedure](EMAIL_SECURITY_ACCEPTANCE.md),
-run applicable local tests and open a documentation-only draft PR. Hosted execution is not
-part of this request. Read AGENTS.md and all docs/codex Markdown before continuation.
+Management directs direct production launch using existing implementation, not a temporary
+pilot. No allowlist, pilot mode or new test infrastructure. PR #44's optional harness and
+62-row remote D1 run are deferred and are not launch prerequisites. Main is `c98c0fe`;
+the existing runtime already contains the portal, email authorization and workspace code.
 
-Starting main: `c866d1451a336bdf7476c144d2d2054619b8123c`, fetched for this task;
-includes merged documentation PR #42. Application security baseline remains #40/#41
-at `485248f4d658fff4d0d6f32e691b56f4053911ec`. No fresh provider deployment or runtime
-flag inspection is claimed for the #42 merge. Prior deployment evidence is in
-[HANDOVER.md](HANDOVER.md); the sole workflow inventory is [workflow-registry.csv](../workflow-registry.csv).
+Prepare exact management activation settings, essential live checks and rollback in the
+existing [ACCEPTANCE.md](ACCEPTANCE.md). Do not merge/deploy PR #44 to activate production.
+Authorized here: documentation/registry updates on the existing draft PR. No independent
+activation, deployment, live email, account writes, AI calls or secret changes.
 
-Authorized now: prepare docs, run synthetic local tests, commit/push this documentation
-branch and open a draft PR. No merge, deploy, activation, workflow publication, hosted
-execution, real mail, production SQL, secret/settings/connection changes or permission changes.
-Keep both flags false and production Zap disabled; this is a boundary, not fresh runtime evidence.
+Reuse 173 passing application tests, 181 passing PR tests, 16 local harness scenarios and
+completed Stage 2 operator evidence. No relevant code changes: do not repeat tests. No new
+launch-blocking code defect identified in this focused route/configuration review; this is
+not proof of live delivery, canonical linking, privacy or AI readiness.
 
-The procedure separates local checks, future preflight, future disabled-gate probes and
-separately authorized valid-envelope/replay tests. Email false stops before signature/claim
-validation; a disabled-gate 503 cannot close the HMAC/D1/hosted-send gates. The fixed production
-workflow is not a ready-made staging harness. All hosted stages remain NOT RUN.
+Owner evidence: Cloudflare c98c0fe; published Zapier v3; production bindings confirmed;
+agentic management off; webhook secret updated; both application flags false. Publication
+does not establish Zap activation. Production signing-key rotation declined: exposure risk
+remains unresolved; decline is not explicit acceptance of that risk for public launch.
+Do not rotate without instruction or conflate webhook and signing keys.
 
-Fresh local validation on this main baseline: `npm test` with Node v24.19.0 passed
-173 tests, zero failures/skips. SDK transport/durable fixtures and local SQLite only;
-the optional official MemoryClient test, browser scripts and hosted checks were not run.
-Markdown links, documentation-only scope and `git diff --check` also passed. [ACCEPTANCE.md](ACCEPTANCE.md) retains
-all launch gates; preparing this procedure does not mark them passed. Existing registry entries
-remain unchanged because local procedure preparation changes no workflow release state.
+Shortest route: management resolves/accepts remaining security risk, records current rollback
+references, enables Render portal support, enables published email workflow, then enables
+Cloudflare production portal/email flags and applies them to the reviewed main code. Perform
+normal central registration/verification, password recovery, canonical profile completion,
+private workspace/account isolation and actual AI checks. Stay enabled on success; disable
+on a real failure. This is direct production activation, not a bounded pilot window.
+
+The existing [workflow registry](../workflow-registry.csv) remains authoritative. Missing
+remote-harness credentials, an allowlist and additional fault simulations are not blockers.
+Completed migrations/grants must not be repeated; preserve records and permanent claims.
