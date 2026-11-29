@@ -1,5 +1,12 @@
 # Controlled email security acceptance procedure
 
+> Priority update — 29 November 2026: use [practical launch acceptance](ACCEPTANCE.md).
+> The optional 62-row remote D1 run and further test infrastructure are DEFERRED.
+> Reuse passing tests and completed operator checks. The detail below is reference material,
+> not an instruction to run another test matrix or provision credentials before the UI path.
+> Essential signature/replay, privacy and approval gates still apply.
+
+
 > Current update: owner confirms Stage 2 complete, Cloudflare `c98c0fe`, Zapier v3
 > published, production bindings confirmed, agentic management off, webhook secret
 > updated and both application flags false. Signing-key rotation was declined; risk

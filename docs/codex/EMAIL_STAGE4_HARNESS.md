@@ -1,5 +1,12 @@
 # Isolated Stage 4 harness
 
+> Priority update — 29 November 2026: use [practical launch acceptance](ACCEPTANCE.md).
+> The optional 62-row remote D1 run and further test infrastructure are DEFERRED.
+> Reuse passing tests and completed operator checks. The detail below is reference material,
+> not an instruction to run another test matrix or provision credentials before the UI path.
+> Essential signature/replay, privacy and approval gates still apply.
+
+
 The harness runs reviewed Pages email handlers, staging middleware and the v2 workflow source
 locally. Delivery, hook transport, protected-connection injection and durable journaling are
 simulated. The default database is disposable SQLite. An opt-in adapter is prepared for the

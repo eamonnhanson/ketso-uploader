@@ -1,41 +1,38 @@
 # Current task
 
-Continue on draft PR #44: prepare execution against existing `ketso-student-staging`,
-identify credential availability without exposing values, and verify isolation/retention scope.
-Reviewed implementation commit: `70417b446c81d05dc12753a0d749d0b5dd2e06bf`; fetched main
-remains `c98c0fe`. This continuation changes documentation only.
+Prioritize practical launch acceptance on PR #44. Prepare one contained registration/email
+transaction for one privately approved test identity, followed by verification/sign-in, existing
+profile linking, private workspace and actual AI tutor acceptance. The concrete sequence,
+proposed budgets, stop rules and unresolved gates are in [ACCEPTANCE.md](ACCEPTANCE.md).
 
-Authorized: read-only preparation and PR updates. Remote writes still require separate approval.
-No merge, deployment, email, activation, publication, live database writes, credential creation,
-permission changes or settings changes. The remote CLI is NOT a read-only preflight command.
+The optional 62-row existing-D1 harness run is DEFERRED. Do not obtain new D1 credentials,
+change egress or build more test infrastructure for it. Retain the harness as optional evidence;
+it is not a prerequisite for practical launch acceptance. Fetched main remains `c98c0fe`;
+no application changes are needed for this documentation update or the existing UI routes.
 
-Readiness on 29 November 2026: no required KETSO_STAGE4 or standard Cloudflare credential
-variables are present; environment metadata has no secret/identity bindings. Network policy
-excludes api.cloudflare.com. No values were exposed and no remote request was attempted.
-Actual database UUID/isolation and token authority therefore remain unverified. The existing
-locally tested guards are confirmed by code inspection, not claimed as live verification.
+Reuse the 173-test application baseline, 181 passing PR tests, 16 local harness scenarios and
+owner-completed Stage 2 checks. No regression rerun is justified without changed code or a
+new failure. Documentation links/scope/diff checks are sufficient for this update.
 
-Exact operator sequence and proposed one-run 62-row retention scope are in
-[EMAIL_STAGE4_HARNESS.md](EMAIL_STAGE4_HARNESS.md#execution-readiness--29-november-2026).
-Before write approval: select a permitted host, verify staging vs production UUIDs/bindings,
-identify/inject an existing approved D1 credential, inspect schema, and name the operator,
-retention custodian/review date and private report destination. No automatic cleanup or rerun.
+Authorized now: acceptance preparation and updates to the draft PR. No merge, deploy,
+production activation, real email, live test-record writes, AI inference, staff correction,
+credential/settings change or automatic cleanup. Record the exact identity/mailbox privately
+with the owner before execution; do not paste personal tokens/passwords into chat/source.
 
-Owner confirms Stage 2 checks complete: Cloudflare c98c0fe, Zapier v3 published, production
-bindings confirmed, agentic management off, webhook secret updated. Signing-key rotation was
-declined; potentially exposed signing-key risk remains unresolved. These are owner reports,
-not agent remote verification. See [HANDOVER.md](HANDOVER.md); do not conflate webhook and
-signing keys or infer Zap activation from publication.
+Minimal proposed scope: one registration/verification email and one D1 account, its own
+existing Academy token link, one private draft/file, three private AI questions and one staff
+correction. Keep portal=false; return email=false as soon as delivery is accounted for.
+Use a verified existing access restriction for all email-producing routes during the approved
+window. No such containment is established yet; the app has no recipient allowlist. An email
+flag toggle alone is not a contained test. Any required containment/settings/deployment action
+needs separate explicit approval; preparation does not grant it.
 
-Runbook: [EMAIL_STAGE4_HARNESS.md](EMAIL_STAGE4_HARNESS.md). Defaults to disposable SQLite;
-optional adapter pins the existing `ketso-student-staging` D1 name/UUID and needs explicit
-future staging-write authorization. Delivery and durable SDK are simulated; no hosted Zapier,
-Zoho or Pages request occurs. Fresh fixture keys never reuse deployed secrets. Remote fixtures
-are retained with a private report; no migrations or cleanup are executed.
+Stage 2 owner evidence remains: Cloudflare c98c0fe, published Zapier v3, confirmed production
+bindings, agentic management off, webhook secret updated, both flags false. Signing-key
+rotation was declined; risk remains OPEN, not implied acceptance for sending or public launch.
+Hosted retry/cache behavior, actual delivery, live privacy and actual application AI remain
+gates. D1 registration plus legacy linking must not be reported as canonical portal enrolment.
 
-[ACCEPTANCE.md](ACCEPTANCE.md) retains launch gates. The existing
-[workflow registry](../workflow-registry.csv) remains the sole inventory.
-Local validation: 16 harness scenarios passed; full `npm test` passed 181 tests with zero
-failures/skips (including eight new adapter/isolation checks). The original 173 tests remain
-included. No remote D1 or hosted workflow acceptance was executed. API batch contract was
-checked against Cloudflare's generated SDK source; remote compatibility remains unverified.
+[HANDOVER.md](HANDOVER.md) preserves history; [workflow-registry.csv](../workflow-registry.csv)
+remains the sole workflow inventory. The earlier remote-harness credential/retention work is
+retained for reference only, with no execution scheduled or approved.

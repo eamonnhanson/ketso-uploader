@@ -1,5 +1,24 @@
 # Release handover
 
+## Practical launch priority — 29 November 2026
+
+Owner directs practical acceptance over further infrastructure. The optional 62-row remote
+D1 test is deferred; its missing credentials/network access are no longer the immediate task.
+Reuse existing 181 passing tests/16 local scenarios and Stage 2 operator evidence. No tests
+were repeated and no runtime code was changed for this planning update.
+
+[ACCEPTANCE.md](ACCEPTANCE.md) now provides the one-identity sequence: normal registration
+request is the one-email end-to-end test, verification/login completes registration, then
+legacy profile linking, private draft/file checks, three actual AI questions and one staff
+correction. Portal remains false; email returns false after delivery is accounted for.
+No step has been executed or approved merely by preparing it. Existing app has no recipient
+allowlist; verified access containment remains required before a live window. Canonical
+Academy registration/enrolment and consent acceptance are separate from legacy linking.
+
+Signing-key rotation remains declined and unresolved. Do not infer risk acceptance for
+activation, skip privacy checks or claim hosted retry behavior from a successful email.
+Keep all prior deployment/operator observations below as historical evidence.
+
 ## Existing-D1 execution preparation — 29 November 2026
 
 PR #44 remains draft, unmerged, with runtime implementation at `70417b4`. Presence-only

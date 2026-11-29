@@ -10,8 +10,9 @@ Read `docs/codex/CURRENT_TASK.md`, `docs/codex/HANDOVER.md` and
   A merged PR or successful build is not evidence of activation or live acceptance.
 - Record source, exact SHA, deployment ID and evidence limits. Distinguish fresh tool
   verification, historical records, owner attestations and checks not performed.
-- Current authorization is isolated email harness implementation, local tests and a draft PR;
-  see docs/codex/CURRENT_TASK.md. Remote staging writes are not authorized.
+- Current priority is practical launch acceptance preparation and draft PR updates;
+  see docs/codex/CURRENT_TASK.md. The optional remote D1 harness run is deferred;
+  reuse passing tests and do not build more test infrastructure without a concrete need.
   Do not merge, deploy, activate, publish a Zap, send email, change secrets/settings,
   run production SQL or alter permissions. Obtain explicit authorization for later actions.
   Main auto-deploys: a documentation merge can deploy too. Preserve Preview restrictions;
