@@ -48,3 +48,10 @@ These mappings are supplied by the owner, not independently validated. Preserve 
 | Mulching | https://www.ketso.nl/copy-of-lesson-1-child-protection-1 |
 
 Keep previously discovered Tree Health and Erosion Control links with their evidence. Composting and Carbon Dioxide Increase should be inventoried separately as distinct content; retain existing Carbon Dioxide lesson_key and all historical associations. Whether Composting becomes an additional assessed lesson or supplementary content is not yet owner-approved; propose a mapping after inspecting existing keys and scoring rules. No renumbering, migrations or runtime changes in phase 1. Complete the report with explicit gaps if inaccessible; do not block the inventory on missing embedded links.
+
+## Additional owner-confirmed lesson page URLs
+
+- Lesson 3 — Tree Health: https://www.ketso.nl/copy-of-lesson-5-composting-1
+- Lesson 8 — Erosion Control: https://www.ketso.nl/copy-of-lesson-1-child-protection-2
+
+All ten named content items now have owner-supplied page or video URLs. These two URLs supersede any conflicting inferred mappings. Embedded video IDs, quizzes and assignments still require verification where accessible. Preserve existing lesson keys and historical progress; no runtime changes authorized.
