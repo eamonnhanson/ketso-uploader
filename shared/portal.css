@@ -27,7 +27,7 @@ main,.portal-main{width:100%;max-width:1240px;margin:0 auto;padding:clamp(1rem,3
 [data-portal-nav]>.portal-tabs{width:100%;max-width:1240px;margin:auto;padding:0 clamp(1rem,3vw,2rem) 1rem}
 .portal-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem;align-items:stretch}
 .portal-tabs .portal-destination{border-width:1px;border-top-width:3px;padding:.65rem .5rem;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.95rem;line-height:1.3}
-.portal-destination[aria-current=page]{background:var(--section-soft);color:var(--section-text);box-shadow:inset 0 -3px var(--section-color)}
+
 .portal-destination:hover{background:color-mix(in srgb,var(--tab-color) 9%,white)}
 h1{font-size:clamp(1.65rem,3.5vw,2.5rem);line-height:1.2}h2{font-size:clamp(1.3rem,2.5vw,1.8rem);line-height:1.3}
 body[data-portal-section=donors]{--section-text:#A34F10}
@@ -47,3 +47,30 @@ button[aria-current=true]{outline-color:var(--section-color)}
 
 #workspace{padding:0;border:0;background:transparent}
 #auth{max-width:760px;margin:1rem auto}
+
+/* Active sections share a solid accent, visible label and underline, not color alone. */
+.current-section-label{font-size:.75rem;font-weight:700;letter-spacing:.04em;line-height:1.3}
+.portal-tabs .portal-destination{flex-direction:column;gap:.25rem;background:#fff;border-color:#bac6bf;color:var(--ink)}
+.portal-tabs .portal-destination:hover{background:var(--section-soft);border-color:var(--section-color)}
+.portal-tabs .portal-destination[aria-current=page]{background:var(--section-color);border-color:var(--section-color);color:#fff;box-shadow:inset 0 -3px #fff}
+.portal-tabs .portal-destination[aria-current=page] strong{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:2px}
+body[data-portal-section] main{background:var(--section-soft);border:1px solid color-mix(in srgb,var(--section-color) 35%,white);border-top:4px solid var(--section-color);border-radius:.6rem;margin-bottom:2rem}
+
+/* Writing palettes are scoped here; account/profile and publication choices stay separate. */
+[data-writing-area=motivation],#areas [data-area=motivation]{--area-color:#386344}
+[data-writing-area=report],#areas [data-area=report]{--area-color:#805329}
+[data-writing-area=proposal],#areas [data-area=proposal]{--area-color:#9B4D21}
+[data-writing-area=business],#areas [data-area=business]{--area-color:#3D5D7A}
+[data-writing-area=question],#areas [data-area=question]{--area-color:#705477}
+#areas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem;margin:1.5rem 0 .75rem}
+#areas button{margin:0;min-width:0;border:1px solid #bac6bf;background:#fff;color:var(--ink);padding:.75rem .5rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;outline:none}
+#areas .current-section-label{display:none}
+#areas button:hover{border-color:var(--area-color);background:color-mix(in srgb,var(--area-color) 8%,white)}
+#areas button[aria-current=true]{background:var(--area-color);border-color:var(--area-color);color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:.2em;box-shadow:inset 0 -3px #fff}
+#areas button[aria-current=true] .current-section-label{display:block;text-decoration:none}
+#writingPanel{--section-color:var(--area-color);--section-text:var(--area-color);--section-soft:color-mix(in srgb,var(--area-color) 7%,white);background:var(--section-soft);border:1px solid color-mix(in srgb,var(--area-color) 45%,white);border-top:4px solid var(--area-color);margin-top:0;padding:clamp(1rem,2.5vw,1.5rem)}
+#writingPanel h2,#writingPanel h3{color:var(--area-color)}
+#writingPanel #areaTitle{margin-top:0}
+.portal-tabs .portal-destination:focus-visible,#areas button:focus-visible{outline:3px solid #1E211E;outline-offset:3px}
+@media(max-width:900px){#areas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){#areas{grid-template-columns:repeat(2,minmax(0,1fr))}#areas button:last-child{grid-column:1/-1}}

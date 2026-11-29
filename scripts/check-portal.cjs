@@ -1,10 +1,26 @@
 // Offline visual/behavior acceptance. No real account, file upload or enrolment.
 const {chromium}=require('playwright'),fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict');
+const activeOnly=process.argv.includes('--active-sections');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-review'),R=require('../shared/portal-registry.js');
+const rgb=color=>'rgb('+[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(', ')+')';
+const writingPalette={motivation:'#386344',report:'#805329',proposal:'#9B4D21',business:'#3D5D7A',question:'#705477'};
+async function checkActive(page,selected,panel,heading,color){
+ assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),rgb(color));
+ assert.equal(await selected.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+ assert.equal(await selected.locator('.current-section-label').isVisible(),true);
+ assert.equal(await panel.evaluate(el=>getComputedStyle(el).borderTopColor),rgb(color));
+ assert.notEqual(await panel.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+ const c=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ assert.ok(1.05/(c.reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)+.05)>=4.5,'active text meets WCAG AA');
+ await selected.focus();assert.equal(await selected.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+ assert.equal(await selected.evaluate(el=>getComputedStyle(el).outlineWidth),'3px');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'active content does not overflow');
+ assert.ok(await heading.isVisible());
+}
 (async()=>{
  await fs.mkdir(out,{recursive:true});const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  try{for(const width of [320,390,768,1024,1440]){
-  const context=await browser.newContext({viewport:{width,height:900}});let writes=0,enabled=false,registration,signedIn=false,linked=false,pending=false,conflict=false,connects=0;
+  const context=await browser.newContext({viewport:{width,height:900}});let writes=0,enabled=false,registration,signedIn=false,linked=false,pending=false,conflict=false,connects=0,failSave=false;const drafts=new Map();
   await context.route('**/*',async route=>{
    const r=route.request(),url=new URL(r.url());if(url.origin!=='https://portal.test')return route.abort();
    if(url.pathname.startsWith('/api/')){
@@ -12,7 +28,12 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
     if(url.pathname.endsWith('/portal/capabilities'))return route.fulfill({json:{registration_available:enabled,reason:'Registration is temporarily unavailable. You can browse courses or sign in.'}});
     if(url.pathname.endsWith('/portal/register')){registration=r.postDataJSON();return route.fulfill({status:202,json:{message:'Synthetic registration recorded.'}});}
     if(signedIn){
-     if(url.pathname.endsWith('/me'))return route.fulfill({json:{account:{id:'synthetic',name:'Returning learner'},drafts:[],files:[],submissions:[]}});
+     if(url.pathname.includes('/drafts/')&&r.method()==='PUT'){
+      if(failSave)return route.fulfill({status:503,json:{error:'Synthetic save failure'}});
+      const area=url.pathname.split('/').pop(),body=r.postDataJSON(),revision=body.revision+1;drafts.set(area,{area,revision,content:body.content});
+      return route.fulfill({json:{revision}});
+     }
+     if(url.pathname.endsWith('/me'))return route.fulfill({json:{account:{id:'synthetic',name:'Returning learner'},drafts:[...drafts.values()],files:[],submissions:[]}});
      if(url.pathname.endsWith('/portal/intent'))return route.fulfill({status:pending?200:404,json:pending?{courses:['arboriculture_1'],consent:1,completed:0,photo_key:''}:{error:'No intent'}});
      if(url.pathname.endsWith('/portal/connect')){connects++;linked=!conflict;return route.fulfill({status:conflict?409:200,json:conflict?{error:'Identity conflict. Contact staff.'}:{student_id:'101'}});}
      if(url.pathname.endsWith('/portal/profile'))return route.fulfill({status:linked?200:404,json:linked?{student:{id:'101',full_name:'Canonical learner'},revision:0,public_profile:true,photo_key:null,photo_url:null,enrolments:[{course_key:'arboriculture_1',status:'completed'}],progress:[{course_key:'arboriculture_1',approved_lessons:3,points:17}]}:{error:'Not linked'}});
@@ -24,6 +45,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
    try{const body=await fs.readFile(file);return route.fulfill({body,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':'text/html'});}catch{return route.fulfill({status:404,body:'Not found'});}
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  if(!activeOnly){
   await page.goto('https://portal.test/');await page.getByText('Registration is temporarily unavailable. You can browse courses or sign in.',{exact:true}).waitFor();
   const links=page.locator('nav[aria-label="Academy destinations"] a');assert.equal(await links.count(),5);
   assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>new URL(n.href).pathname)),R.entries.map(x=>x.href));
@@ -43,6 +65,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
 
   await page.locator('#registerAcademy').click();await page.getByText(/Synthetic registration recorded/).waitFor();
   assert.deepEqual(registration.courses,['online_tree_planting','donor_investor_funding']);assert.equal(registration.publicProfileConsent,false);assert.equal(registration.profilePhoto,undefined);assert.equal(writes,1);
+  }
   for(const tab of R.entries){
    await page.goto('https://portal.test'+tab.href);await page.locator('nav[aria-label="Academy tabs"]').waitFor();
    assert.equal(await page.locator('nav[aria-label="Academy tabs"] a').count(),5);
@@ -53,12 +76,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
    assert.equal(await page.locator('body').getAttribute('data-portal-section'),tab.id);
    assert.equal(await page.locator('body').evaluate(el=>el.style.getPropertyValue('--section-color')),tab.color);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
+   await checkActive(page,page.locator('nav a[aria-current=page]'),page.locator('main'),page.locator('h1'),tab.color);
+   assert.equal(await page.locator('nav .current-section-label:visible').count(),1);
    await page.screenshot({path:path.join(out,tab.id+'-'+width+'.png'),fullPage:true});
   }
+  if(!activeOnly){
   await page.goto('https://portal.test/student-account/');await page.locator('#email').fill('synthetic@example.test');await page.locator('#password').fill('Synthetic password 123!');await page.locator('#authSubmit').click();
   await page.waitForFunction(()=>document.getElementById('authRetry').textContent.includes('59m')||document.getElementById('authRetry').textContent.includes('60m'));
   await page.screenshot({path:path.join(out,'login-lockout-'+width+'.png'),fullPage:true});
-  signedIn=true;await page.reload();await page.getByText('Your Academy profile is loaded.',{exact:true}).waitFor();
+  }
+  signedIn=true;await page.goto('https://portal.test/student-account/');await page.getByText('Your Academy profile is loaded.',{exact:true}).waitFor();
   assert.equal(connects,1);assert.equal(await page.locator('#editAcademy input[name=name]').inputValue(),'Canonical learner');
   assert.equal(await page.locator('#editAcademy input[name=consent]').isChecked(),true);
   assert.match(await page.locator('#academyProgress').textContent(),/17 points/);
@@ -66,6 +93,26 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
   assert.equal(await page.locator('#courseToken,input[name=token]').count(),0);
   await page.screenshot({path:path.join(out,'signed-in-'+width+'.png'),fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'signed-in workspace does not overflow');
+  await page.locator('#draftText').fill('Retained private writing — synthetic fixture');
+  for(const [area,color] of Object.entries(writingPalette)){
+   const button=page.locator('#areas [data-area='+area+']');await button.focus();await button.press(area==='question'?'Space':'Enter');
+   await page.waitForFunction(area=>document.querySelector('#writingWorkspace').dataset.writingArea===area,area);
+   assert.equal(await page.locator('#areas [aria-current=true]').count(),1);
+   assert.equal(await button.getAttribute('aria-controls'),'writingPanel');
+   await checkActive(page,button,page.locator('#writingPanel'),page.locator('#areaTitle'),color);
+   assert.equal(await page.locator('#areaTitle').evaluate(el=>getComputedStyle(el).color),rgb(color));
+   assert.equal(await page.locator('#publicConsent').isChecked(),false);
+   assert.equal(await page.locator('#writingPanel').getAttribute('aria-labelledby'),'areaTitle');
+   assert.equal(await page.locator('#areas button:not([aria-current=true]) .current-section-label:visible').count(),0);
+   await page.locator('#writingWorkspace').screenshot({path:path.join(out,'writing-'+area+'-'+width+'.png')});
+  }
+  await page.locator('#areas [data-area=motivation]').click();
+  await page.waitForFunction(()=>document.querySelector('#writingWorkspace').dataset.writingArea==='motivation');
+  assert.equal(await page.locator('#draftText').inputValue(),'Retained private writing — synthetic fixture');
+  failSave=true;await page.locator('#areas [data-area=report]').click();
+  await page.getByText('Synthetic save failure',{exact:true}).waitFor();
+  assert.equal(await page.locator('#writingWorkspace').getAttribute('data-writing-area'),'motivation','failed save does not switch theme or area');
+  assert.equal(await page.locator('#areas [aria-current=true]').getAttribute('data-area'),'motivation');failSave=false;
   pending=true;await page.reload();await page.locator('#completeAcademy').waitFor({state:'visible'});
   assert.equal(await page.locator('#completeAcademy input[name=consent]').isChecked(),true);
   assert.equal(await page.locator('#pendingPhoto').isVisible(),false);assert.equal(connects,1);
@@ -73,5 +120,5 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-rev
   assert.equal(await page.locator('#prepareAcademy').isVisible(),false);
   assert.deepEqual(errors,[]);await context.close();
  }
- console.log('Portal passed at 320px, 390px, 768px, 1024px and 1440px: five matching routes, optional browsing/consent, gated multi-course form, local crop, independent staff entry and login countdown. Screenshots saved.');}finally{await browser.close();}
+ console.log((activeOnly?'Focused active-section check':'Portal check')+' passed at 320/390/768/1024/1440px: five Academy themes and five writing areas, active fill/markers, AA contrast, keyboard focus/activation, matched panels, retained drafts, save-failure state and no overflow. Screenshots saved.');}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
