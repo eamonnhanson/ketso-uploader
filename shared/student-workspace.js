@@ -10,7 +10,7 @@ async function api(path,body,method='POST'){
  const data=await r.json();if(!r.ok){const error=new Error(data.error||'Request failed.');error.retry_after=Number(data.retry_after||r.headers.get('Retry-After')||0);error.remaining_attempts=data.remaining_attempts;throw error;}return data;
 }
 let retryTimer;
-function message(error){$('status').textContent=(error.message||error)+(error.remaining_attempts!==undefined?' Remaining sign-in attempts: '+error.remaining_attempts+'.':'');
+function message(error){const status=$('workspace').hidden?$('status'):$('submissionStatus');status.textContent=(error.message||error)+(error.remaining_attempts!==undefined?' Remaining sign-in attempts: '+error.remaining_attempts+'.':'');
  if(error.retry_after){clearInterval(retryTimer);const end=Date.now()+error.retry_after*1000;const update=()=>{const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));$('authRetry').textContent=seconds?'Try this action again in '+Math.floor(seconds/60)+'m '+seconds%60+'s. Password recovery is independent of sign-in lockouts.':'You can try this action again.';if(!seconds)clearInterval(retryTimer);};update();retryTimer=setInterval(update,1000);}
 }
 function actionFields(){const action=linkAction||$('authAction').value;
@@ -35,10 +35,17 @@ function save(){clearTimeout(timer);capture();const selected=area,content=struct
  if(selected===area&&JSON.stringify(current().content)===JSON.stringify(content)){dirty=false;$('saveStatus').textContent='Private draft saved.';}return result;});queue=task;return task;}
 function renderEditor(){$('writingWorkspace').dataset.writingArea=area;const d=current().content;$('areaTitle').textContent=W.labels[area];$('draftText').value=d.text;
  const prompts=W.prompts[area];$('guided').hidden=!prompts;if(prompts){d.step=Math.min(d.step,prompts.length-1);$('promptLabel').textContent=prompts[d.step];$('answer').value=d.answers[d.step]||'';$('stepCount').textContent=`Question ${d.step+1} of ${prompts.length}`;$('previous').disabled=d.step===0;$('next').disabled=d.step===prompts.length-1;}
- $('publicConsent').checked=false;$('disclosure').textContent=area==='question'?'Questions are private by default. When AI is enabled, your question text is sent to Cloudflare Workers AI with approved KETSO information; uploaded attachments are not sent. Do not include passwords or sensitive personal details. AI guidance can be wrong and is not a promise of employment, grants, funding or investment. Staff can correct it, but a prompt staff response is not guaranteed. Publishing is optional.':'Submitting this work publishes a copy on your public student profile. To keep working privately, use Save private draft.';
+ const question=area==='question';
+ $('publicConsent').checked=false;$('publicWarning').hidden=true;$('submissionStatus').textContent='';
+ $('draftLabel').textContent=question?'Your question':'Your text';
+ $('draftNote').textContent=question?'Drafts save automatically. Nothing is sent until you choose Send question.':'Drafts save automatically and stay private until you publish.';
+ $('disclosure').textContent=question?'Private by default. When AI is enabled, it processes your question text, not attachments. Avoid sensitive information.':'Submitting this work makes it public. To keep it private, save a draft.';
+ $('consentLabel').textContent=question?'Make my question, attachments and AI/staff replies public (optional).':'Publish this text, guided answers and attachments on my public profile.';
+ $('saveHint').textContent=question?'Saves privately without sending.':'Saves privately without publishing.';
+ $('questionInformation').hidden=!question;
  $('submit').textContent=area==='question'?'Send question':'Publish submitted work';$('saveStatus').textContent=current().revision?'Private draft loaded.':'New private draft.';
  document.querySelectorAll('[data-area]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.area===area)));renderFiles();}
-function renderFiles(){$('attachments').replaceChildren();for(const id of current().content.files){const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('button');a.href='/api/student/files/'+id;a.textContent=state.files.find(f=>f.id===id)?.name||'Attachment';b.textContent='Remove from draft';b.onclick=()=>{current().content.files=current().content.files.filter(x=>x!==id);changed();renderFiles();};li.append(a,' ',b);$('attachments').append(li);}}
+function renderFiles(){$('attachments').replaceChildren();for(const id of current().content.files){const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('button');a.href='/api/student/files/'+id;a.textContent=state.files.find(f=>f.id===id)?.name||'Attachment';b.textContent='Remove from draft';b.className='secondary-action';b.onclick=()=>{current().content.files=current().content.files.filter(x=>x!==id);changed();renderFiles();};li.append(a,' ',b);$('attachments').append(li);}}
 async function load(){state=await api('me',undefined,'GET');drafts=Object.fromEntries(state.drafts.map(x=>[x.area,{...x,content:W.upgradeDraft(x.area,x.content)}]));$('auth').hidden=true;$('workspace').hidden=false;$('identity').textContent=`Signed in as ${state.account.name}`;$('profileLink').href='/student-profile/?student_id='+encodeURIComponent(state.account.legacy_student_id||state.account.id);renderEditor();renderSubmissions();document.dispatchEvent(new CustomEvent('ketso:account-ready'));}
 for(const [key,label]of Object.entries(W.labels)){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.area=key;b.setAttribute('aria-controls','writingPanel');const marker=document.createElement('span');marker.className='current-section-label';marker.textContent='Current';marker.setAttribute('aria-hidden','true');b.append(marker);b.onclick=async()=>{try{await save();area=key;pendingSubmission=null;renderEditor();}catch(e){message(e);}};$('areas').append(b);}
 $('draftText').oninput=changed;$('answer').oninput=changed;
@@ -46,6 +53,7 @@ for(const [id,delta]of [['previous',-1],['next',1]])$(id).onclick=async()=>{cons
 // Capture the old answer before changing steps; do not overwrite the new step with the old input.
 async function saveStep(){$('answer').value=current().content.answers[current().content.step]||'';dirty=true;await save();}
 $('save').onclick=()=>save().catch(message);
+$('publicConsent').onchange=()=>{$('publicWarning').hidden=!$('publicConsent').checked;};
 $('attachment').onchange=async()=>{const file=$('attachment').files[0];if(!file)return;const selected=area;try{
  if(current().content.files.length>=5)throw Error('Each draft can contain up to five attachments.');
  if(file.size>5*1024*1024)throw Error('Choose a file of at most 5 MB.');

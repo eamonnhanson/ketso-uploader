@@ -3,12 +3,12 @@ const {chromium}=require('playwright');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--question-ux');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(require('node:fs').existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']});
  try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
- let signedIn=false,revision=0,emailChecks=0,emailRetries=0;const drafts={},submissions=[];
+ let signedIn=false,revision=0,emailChecks=0,emailRetries=0;const drafts={},submissions=[],submissionRequests=[];
  const attachment={id:'22222222-2222-4222-8222-222222222222',name:'Original question.pdf'};
  const account={id:'11111111-1111-4111-8111-111111111111',name:'Test Student',legacy_student_id:null};
  await context.route('**/*',async route=>{
@@ -25,7 +25,7 @@ const root=path.resolve(__dirname,'..');
    if(endpoint==='auth/logout'){signedIn=false;return json({ok:true});}
    if(endpoint==='me')return signedIn?json({account,drafts:Object.values(drafts),submissions,files:[attachment]}):json({error:'Please sign in.'},401);
    if(endpoint.startsWith('drafts/')){const area=endpoint.split('/')[1];if(area==='question')body.content.files=[attachment.id];drafts[area]={area,content:body.content,revision:++revision};return json({revision});}
-   if(endpoint==='submit'){submissions.push({id:body.id,area:body.area,content:structuredClone(drafts[body.area].content),public:body.publish,created_at:1000,ai_status:'unavailable'});return json({id:body.id});}
+   if(endpoint==='submit'){submissionRequests.push(body);submissions.push({id:body.id,area:body.area,content:structuredClone(drafts[body.area].content),public:body.publish,created_at:1000,ai_status:'unavailable'});return json({id:body.id});}
    if(endpoint==='visibility'){submissions.find(s=>s.id===body.id).public=body.publish;return json({ok:true});}
    if(endpoint.startsWith('public/'))return json({account,submissions:submissions.filter(s=>s.public)});
    if(endpoint==='staff')return json({questions:submissions.filter(s=>s.area==='question').map(s=>({...s,name:account.name,reviewed:0,attachments:[attachment]}))});
@@ -37,6 +37,72 @@ const root=path.resolve(__dirname,'..');
   try{const bytes=await fs.readFile(filename);const ext=path.extname(filename);await route.fulfill({body:bytes,contentType:ext==='.js'?'application/javascript':ext==='.css'?'text/css':'text/html'});}catch{await route.fulfill({status:404,body:'Not found'});}
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+
+ if(questionOnly){
+  signedIn=true;
+  await fs.mkdir(path.join(root,'artifacts/portal-review'),{recursive:true});
+  for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:900});await page.goto('https://ketso.test/student-account/');
+   await page.locator('#workspace').waitFor({state:'visible'});
+   await page.locator('[data-area=question]').click();await page.waitForFunction(()=>document.querySelector('#writingWorkspace').dataset.writingArea==='question');
+   const before=submissionRequests.length;
+   assert.equal(await page.locator('#submit').textContent(),'Send question');
+   assert.equal(await page.locator('#save').textContent(),'Save draft');
+   assert.match(await page.locator('#saveHint').textContent(),/without sending/);
+   assert.match(await page.locator('#disclosure').textContent(),/Private by default.*AI.*question text, not attachments.*sensitive/);
+   assert.match(await page.locator('#consentLabel').textContent(),/question, attachments and AI\/staff replies public \(optional\)/);
+   assert.equal(await page.locator('#publicConsent').isChecked(),false);
+   assert.equal(await page.locator('#publicConsent').getAttribute('required'),null);
+   assert.equal(await page.locator('#publicWarning').isVisible(),false);
+   assert.equal(await page.locator('#writingInformation').getAttribute('open'),null);
+   assert.equal(await page.locator('#download').isVisible(),false);
+   assert.equal(await page.locator('#writingPanel h3').filter({hasText:/^Submit$/}).count(),0);
+   assert.ok(await page.locator('#submit').evaluate(el=>!!(document.getElementById('attachment').compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));
+   assert.notEqual(await page.locator('#submit').evaluate(el=>getComputedStyle(el).backgroundColor),await page.locator('#save').evaluate(el=>getComputedStyle(el).backgroundColor));
+   await page.locator('#draftText').fill('Private synthetic question at '+width);
+   await page.waitForFunction(()=>document.getElementById('saveStatus').textContent==='Private draft saved.');
+   assert.equal(drafts.question.content.text,'Private synthetic question at '+width,'autosave retained');
+   await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('saveStatus').textContent==='Private draft saved.');
+   assert.equal(submissionRequests.length,before,'save draft never sends');
+   await page.locator('[data-area=motivation]').click();await page.waitForFunction(()=>document.querySelector('#writingWorkspace').dataset.writingArea==='motivation');
+   await page.locator('[data-area=question]').click();await page.waitForFunction(()=>document.querySelector('#writingWorkspace').dataset.writingArea==='question');
+   assert.equal(await page.locator('#draftText').inputValue(),'Private synthetic question at '+width);
+   await page.locator('#submit').click();await page.waitForFunction(()=>document.getElementById('submissionStatus').textContent.includes('staff queue'));
+   assert.equal(submissionRequests.length,before+1);assert.equal(submissionRequests.at(-1).area,'question');
+   assert.equal(submissionRequests.at(-1).publish,false);assert.equal(submissionRequests.at(-1).publicConsent,false);
+   assert.equal(submissions.at(-1).content.text,'Private synthetic question at '+width);
+   assert.deepEqual(submissions.at(-1).content.files,[attachment.id]);
+   await page.locator('#writingInformation summary').focus();await page.keyboard.press('Enter');
+   assert.equal(await page.locator('#questionInformation').isVisible(),true);
+   assert.match(await page.locator('#questionInformation').textContent(),/AI can be wrong.*funding, employment or investment.*Staff can correct.*not guaranteed/);
+   await page.locator('#writingInformation summary').press('Space');assert.equal(await page.locator('#questionInformation').isVisible(),false);
+   await page.locator('#writingTools summary').click();const download=page.waitForEvent('download');await page.locator('#download').click();assert.equal((await download).suggestedFilename(),'KETSO-question.odt');
+   await page.evaluate(()=>{window.print=()=>{window.printInvoked=true;};});await page.locator('#print').click();assert.equal(await page.evaluate(()=>window.printInvoked),true);assert.match(await page.locator('#printOutput').textContent(),/Private synthetic question/);
+   await page.locator('#writingTools summary').click();
+   await page.locator('#publicConsent').check();assert.equal(await page.locator('#publicWarning').isVisible(),true);
+   assert.match(await page.locator('#publicWarning').textContent(),/Copies others save cannot be recalled/);
+   await page.locator('#draftText').fill('Public synthetic question at '+width);await page.locator('#submit').click();
+   await page.waitForFunction(n=>document.querySelectorAll('#submissions article').length===n,before+2);
+   assert.equal(submissionRequests.at(-1).publish,true);assert.equal(submissionRequests.at(-1).publicConsent,true);
+   await page.locator('#writingWorkspace').screenshot({path:path.join(root,'artifacts/portal-review','question-public-'+width+'.png')});
+   await page.locator('#publicConsent').uncheck();assert.equal(await page.locator('#publicWarning').isVisible(),false);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.locator('#writingWorkspace').screenshot({path:path.join(root,'artifacts/portal-review','question-private-'+width+'.png')});
+   for(const area of ['motivation','report','proposal','business']){
+    await page.locator('[data-area='+area+']').click();await page.waitForFunction(a=>document.querySelector('#writingWorkspace').dataset.writingArea===a,area);
+    assert.equal(await page.locator('#publicConsent').isChecked(),false);assert.equal(await page.locator('#questionInformation').isVisible(),false);
+    assert.match(await page.locator('#disclosure').textContent(),/makes it public/);
+    const count=submissionRequests.length;await page.locator('#submit').click();await page.waitForFunction(()=>document.getElementById('submissionStatus').textContent.includes('confirm public visibility'));
+    assert.equal(submissionRequests.length,count,'writing still requires public consent');
+    await page.locator('#publicConsent').check();assert.equal(await page.locator('#publicWarning').isVisible(),true);
+    await page.locator('#submit').click();await page.waitForFunction(n=>document.querySelectorAll('#submissions article').length===n,count+1);
+    assert.equal(submissionRequests.at(-1).area,area);assert.equal(submissionRequests.at(-1).publish,true);assert.equal(submissionRequests.at(-1).publicConsent,true);
+   }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Question UX passed at 320/390/768/1440px: autosave/save versus send, private/public requests, copy warning, keyboard details, ODT/print, retained drafts, public-only writing and no overflow.');
+  return;
+ }
  await page.goto('https://ketso.test/student-account/');
  await page.locator('#authAction').selectOption('register');await page.locator('#name').fill('Student');
  await page.locator('#email').fill('student@example.test');await page.locator('#password').fill('A student password 123!');await page.locator('#authSubmit').click();await page.locator('#emailDelivery').waitFor({state:'visible'});
@@ -50,9 +116,10 @@ const root=path.resolve(__dirname,'..');
  await page.locator('#answer').fill('Plant the recorded trees');await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('saveStatus').textContent==='Private draft saved.');
  await page.reload();await page.locator('#workspace').waitFor({state:'visible'});await page.locator('[data-area=report]').click();await page.waitForFunction(()=>document.getElementById('stepCount').textContent==='Question 2 of 11');assert.equal(await page.locator('#answer').inputValue(),'Plant the recorded trees');
  await page.locator('#previous').click();await page.waitForFunction(()=>document.getElementById('stepCount').textContent==='Question 1 of 11');assert.equal(await page.locator('#answer').inputValue(),'2025 — observed results only');
+ await page.locator('#writingTools summary').click();
  const download=page.waitForEvent('download');await page.locator('#download').click();assert.equal((await download).suggestedFilename(),'KETSO-report.odt');
  await page.evaluate(()=>{window.print=()=>{window.printInvoked=true;};});await page.locator('#print').click();assert.equal(await page.evaluate(()=>window.printInvoked),true);assert.match(await page.locator('#printOutput').textContent(),/2025 — observed results only/);
- await page.locator('#submit').click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('confirm public visibility'));assert.equal(submissions.length,0);
+ await page.locator('#submit').click();await page.waitForFunction(()=>document.getElementById('submissionStatus').textContent.includes('confirm public visibility'));assert.equal(submissions.length,0);
  await page.locator('#publicConsent').check();await page.locator('#submit').click();await page.waitForFunction(()=>document.querySelectorAll('#submissions article').length===1);assert.equal(submissions[0].public,true);
  await page.locator('#draftText').fill('SECRET later draft');await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('saveStatus').textContent==='Private draft saved.');assert.doesNotMatch(JSON.stringify(submissions[0]),/SECRET/);
  await page.locator('[data-area=question]').click();await page.waitForFunction(()=>document.getElementById('areaTitle').textContent==='A question to KETSO');await page.locator('#draftText').fill('Where can I learn?');await page.locator('#submit').click();await page.waitForFunction(()=>document.querySelectorAll('#submissions article').length===2);assert.equal(submissions[1].public,false);assert.equal(submissions[1].content.text,'Where can I learn?');assert.match(await page.locator('#submissions').textContent(),/not configured/);
