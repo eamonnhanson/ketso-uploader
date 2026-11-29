@@ -18,14 +18,19 @@ the approved logo. Donor text uses a darker orange for contrast on cream; accent
 
 ## Backend dependency and evidence
 
-The canonical service is a separate repository. To keep one PR, its source and focused tests
-are included in [backend-academy-profile.patch](../backend-academy-profile.patch), against
-`eamonnhanson/ptb-tree-map` main `5036df80bd90db0d3e57a340473a3cc3afe41736`.
-This patch must be reviewed/applied to that service before releasing the uploader changes.
-It adds verified-email linking through the existing transactional registration function and
-reads existing PostgreSQL onboarding portrait URLs; no SQL migration is added or repeated.
-A merge of this uploader PR alone does not install the backend patch. Keep the PR draft until
-that coordinated release dependency is resolved. No release is authorized by this task.
+The canonical service is a separate repository. [Backend PR #71](https://github.com/eamonnhanson/ptb-tree-map/pull/71)
+applies the original [backend-academy-profile.patch](../backend-academy-profile.patch) to
+`eamonnhanson/ptb-tree-map` main `5036df80bd90db0d3e57a340473a3cc3afe41736`, and supersedes
+that patch with rollout compatibility fixes. Review/release #71 rather than applying the
+historical patch verbatim. Legacy uploader registration remains token-checked; signed verified
+linking is opt-in. This branch now sends `photo_url_supported: true` when requesting public
+photos, so the backend can retain storage-key-only responses for the deployed uploader.
+A focused local regression confirms that capability and the no-store canonical URL redirect.
+The backend's 16 focused regressions passed using synthetic fixtures/PGlite.
+
+After separate release approval, release backend #71 first, then uploader #45. No SQL migration
+is added or repeated. A merge of this uploader PR alone does not install the backend changes.
+No merge or release is authorized by this task; both PRs remain draft.
 
 Local evidence (2026-11-29): uploader `npm test` passed 174 tests; backend focused
 `node --test test/academyPortal.test.js` passed both tests using disposable PGlite. The extended

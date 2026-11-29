@@ -595,3 +595,11 @@ test('optional portrait registration and automatic linking use only the verified
   assert.equal(f.sqlite.prepare('SELECT legacy_student_id FROM student_accounts').get().legacy_student_id,'301');
  }finally{global.fetch=original;}
 });
+
+
+test('canonical public photos opt into backend URL support and retain no-store redirects',async()=>{
+ const f=fixture();Object.assign(f.env,{ACADEMY_PORTAL_ENABLED:'true',ACADEMY_PORTAL_SECRET:'synthetic-service-secret-not-real-000000000',ACADEMY_PORTAL_ISSUER:'synthetic'});
+ const original=global.fetch;
+ global.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).photo_url_supported,true);return Response.json({ok:true,photo_key:null,photo_url:'https://photos.example.invalid/portrait.jpg'});};
+ try{const r=await f.call('portal/public-photo/101');assert.equal(r.status,302);assert.equal(r.headers.get('Location'),'https://photos.example.invalid/portrait.jpg');assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');}finally{global.fetch=original;}
+});
