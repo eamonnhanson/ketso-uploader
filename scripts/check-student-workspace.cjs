@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--question-ux');
+const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--question-ux'),aiOnly=process.argv.includes('--ai-status');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(require('node:fs').existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']});
  try{
@@ -38,6 +38,20 @@ const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--qu
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
 
+ if(aiOnly){
+  signedIn=true;
+  submissions.push({id:'33333333-3333-4333-8333-333333333333',area:'question',content:{text:'Synthetic question',answers:[],files:[]},public:false,created_at:1000,ai_status:'pending',ai_answer:null,staff_answer:'Existing staff correction.'});
+  await page.goto('https://ketso.test/student-account/');await page.getByText('AI guidance is pending.',{exact:true}).waitFor();
+  submissions[0].ai_status='failed';await page.locator('#refresh').click();
+  await page.getByText('AI answer failed. Your question remains saved for staff review. A staff response is not guaranteed.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('AI guidance is pending.',{exact:true}).count(),0);
+  await page.getByText('KETSO staff: Existing staff correction.',{exact:true}).waitFor();
+  assert.match(await page.locator('#submissions').textContent(),/Synthetic question/);
+  submissions[0].ai_status='generated';submissions[0].ai_answer='Synthetic educational answer.';await page.locator('#refresh').click();
+  await page.getByText('Synthetic educational answer.',{exact:true}).waitFor();
+  assert.equal(await page.getByText(/AI answer failed/).count(),0);assert.equal(submissionRequests.length,0);
+  assert.deepEqual(errors,[]);console.log('AI refresh UI passed: pending to failed, retained question/staff correction, then generated text; refresh never resubmits.');return;
+ }
  if(questionOnly){
   signedIn=true;
   await fs.mkdir(path.join(root,'artifacts/portal-review'),{recursive:true});
@@ -125,7 +139,7 @@ const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--qu
  await page.locator('[data-area=question]').click();await page.waitForFunction(()=>document.getElementById('areaTitle').textContent==='A question to KETSO');await page.locator('#draftText').fill('Where can I learn?');await page.locator('#submit').click();await page.waitForFunction(()=>document.querySelectorAll('#submissions article').length===2);assert.equal(submissions[1].public,false);assert.equal(submissions[1].content.text,'Where can I learn?');assert.match(await page.locator('#submissions').textContent(),/not configured/);
  const profile=await context.newPage();await profile.goto('https://ketso.test/student-profile/?student_id='+account.id);await profile.getByText('2025 — observed results only',{exact:true}).waitFor();assert.doesNotMatch(await profile.locator('body').textContent(),/SECRET|Where can I learn/);
  const staff=await context.newPage();await staff.goto('https://ketso.test/tutor-questions/');await staff.locator('#adminKey').fill('fixture-only');await staff.locator('#load').click();await staff.getByText('Where can I learn?',{exact:true}).waitFor();const attachmentDownload=staff.waitForEvent('download');await staff.getByRole('button',{name:'Uploaded attachment: Original question.pdf',exact:true}).click();const downloaded=await attachmentDownload;assert.equal(downloaded.suggestedFilename(),attachment.name);assert.equal(await fs.readFile(await downloaded.path(),'utf8'),'original uploaded bytes');await staff.locator('textarea[id^=workspace-answer]').fill('KETSO staff can help you choose a course.');await staff.getByRole('button',{name:'Save staff answer'}).click();await page.locator('#refresh').click();await page.getByText('KETSO staff: KETSO staff can help you choose a course.',{exact:true}).waitFor();
- submissions[1].ai_status='failed';submissions[1].ai_answer=null;await page.locator('#refresh').click();await page.getByText('AI could not provide an answer. The request may have been blocked or the service may be unavailable. Your question is saved for staff review; a prompt reply is not guaranteed.',{exact:true}).waitFor();
+ submissions[1].ai_status='failed';submissions[1].ai_answer=null;await page.locator('#refresh').click();await page.getByText('AI answer failed. Your question remains saved for staff review. A staff response is not guaranteed.',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
  if(process.env.PORTAL_SCREENSHOTS){await fs.mkdir(path.join(root,'artifacts/portal-review'),{recursive:true});for(const width of [360,390,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:path.join(root,'artifacts/portal-review','signed-in-workspace-'+width+'.png'),fullPage:true});}}
  console.log('Browser acceptance passed: email request status/retry controls, mobile login, guided progress and reload, ODT, print, publication consent, snapshot privacy, private questions, public profile and staff corrections.');

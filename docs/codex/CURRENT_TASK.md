@@ -1,48 +1,77 @@
 # Current task
 
-## Simplify question submission UX
+Fix actual AI tutor failure, not new test infrastructure. Production D1 read-only operator evidence: four question submissions all ai_status=failed, ai_answer NULL. Cloudflare dashboard shows production AI binding and nonempty approved information, model usage 92.7 neurons account-wide. This does not prove individual successful requests. Code in functions/_shared/student-content.js catches all errors silently; route persists failed status. Diagnose and correct request/response handling using current official model docs https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/ and https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/. In particular investigate reasoning consuming the 700 completion-token budget; documented chat_template_kwargs.enable_thinking=false may be appropriate. Verify supported params and finish reasons. Check plan compatibility https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/; do not assume plan or change billing/model without evidence and approval. Add safe bounded diagnostic codes (no raw errors, prompts, student data, answers, secrets or reasoning logs). Preserve educational guardrails, privacy, staging isolation, existing D1 and staff correction. Ensure frontend shows actual failed state clearly after refresh. Prefer smallest reliable fix, focused local tests for response shapes and errors; no broad test reruns or new harness. No live AI calls, remote writes, migrations, automatic retry/backfill, settings changes, merge or deploy. Open draft PR, report what is proven vs hypothesized and exact next live check. Preserve existing security/acceptance gaps and sole registry. User authorizes runtime edits on feature branch only, superseding stale docs-only scope; preserve current production settings. PR #47 merged f9de5b6 and interface observed live; question submission and private draft persistence work, actual AI answer does not. No unrelated UX changes.
 
-User requests clear action hierarchy and much less visible instructional text in the private workspace. Work on this branch from latest main. Frontend changes and focused local tests only; open a draft PR. Preserve production settings, no merge/deploy, live AI calls, emails or remote data writes. Prior documentation-only/disabled-state instructions are stale; do not change actual production state.
+## Diagnosis and fix candidate — 29 November 2026
 
-- In A question to KETSO, make Send question the prominent primary action immediately below the question editor/optional attachment control. Save draft is a secondary, clearly distinct action; explain briefly that it saves without sending. Keep existing autosave and submission behavior.
-- Remove the large Submit heading and walls of text. Put lengthy explanations in accessible native expandable More information sections. Use plain English, short labels and existing purple theme. Move download/print and lengthy attachment/ODT explanations to secondary tools/details as appropriate, retaining functionality.
-- Keep essential disclosures visible before sending: question is private by default, text is processed by AI when enabled, attachments are not processed by AI, avoid sensitive information. Explain AI may be wrong and no promise of funding/employment/investment, staff correction/response limitations in details.
-- Retain explicit unchecked optional public consent next to primary submission controls. Concise visible wording must make clear the question, attachments and AI/staff replies become public if selected; warn that public copies cannot be recalled (show at least on selecting public, before submission). Do not hide consent or make it mandatory. Preserve server checks and existing privacy semantics. For other writing areas, preserve existing public-only submission behavior; do not imply private submission or AI feedback exists there. Apply concise secondary disclosure patterns where safe.
-- Retain all five workspace color themes, accessible contrast, responsive layout and keyboard semantics. Avoid changes to backend, schema, registry unless truly necessary. No unrelated feature additions.
-- Focused local checks: primary/secondary actions perform correct existing operations, private question submission works without consent, public choice is explicit, details expandable, drafts preserved, no overflow on desktop/mobile. Use existing mocked browser checks; no new infrastructure.
-- Report changes and open draft PR, no merge/deploy.
+Starting task commit: `9392d6a`, based on main `f9de5b6` (merged #47). The four failed
+rows, binding/knowledge presence and account-wide usage are operator-reported evidence,
+not a fresh provider inspection by this task. Neither the usage total nor the old silent
+catch identifies the cause of those four failures.
 
-## Handover
+Official sources freshly read:
+- [Gemma model contract](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/):
+  supports messages, max_completion_tokens, temperature, stream, store and chat_template_kwargs.
+- [Workers binding guide](https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/):
+  explicitly uses `chat_template_kwargs: {enable_thinking: false}` for this model and shows
+  direct `choices[0].message.content` with finish_reason `stop`. Wrangler local inference
+  still invokes the live account; it was not used.
+- [Official model schema](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/workers-ai-models/gemma-4-26b-a4b-it.json):
+  finish reasons are stop, length, tool_calls, content_filter and function_call. Usage can
+  contain reasoning-token counts; neither those counts nor reasoning content is logged here.
+- [28 July plan notice](https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/):
+  this Gemma model is explicitly listed as still available on Workers Free. The notice does
+  not establish this account's access, quota or current plan; no billing/model change is justified.
 
-PR #46 merged at 1d04ed860077a5919d68bf63a71ad7ec0c520090; owner screenshot shows active purple tab and matching panel in production. Backend #71 and uploader #45 previously merged. Registration email/sign-in and existing linked profile/draft persistence observed. Actual AI response still not tested; automatic linking of previously unlinked account, password recovery and account isolation remain unverified. Private writing feedback is separate potential functionality, not authorized here. Prior signing-key risk remains unresolved. See existing ACCEPTANCE.md and EMAIL_SECURITY_ACCEPTANCE.md. Keep workflow-registry.csv sole inventory.
+Proven code findings: the request omitted the documented thinking-off option; incomplete
+`length` output could be presented as generated if it contained partial text; all failure
+causes were indistinguishable. Thinking consuming the 700-token budget is a plausible cause
+of empty output, not a proven diagnosis of the four production failures. Binding access,
+capacity, latency and other provider errors remain possible.
 
-## Implementation and local evidence — 29 November 2026
+The candidate disables thinking, retains the existing model/700-token cap/temperature and
+non-streaming/non-storage settings, and rejects truncated, refused, filtered, tool-call and
+malformed output. Direct chat responses and the existing legacy string `response` remain
+supported. It never falls back to reasoning/tool output. Educational instructions and notice,
+question-only input, D1 status persistence, staff correction and staging isolation are unchanged.
+No automatic retry/backfill was added; historical failed questions are not reprocessed.
 
-Implemented from task commit `ca54719`, based on main `1d04ed860077a5919d68bf63a71ad7ec0c520090`.
-“Send question” is the solid purple primary action beside an outlined “Save draft”, following
-the editor/attachment and essential disclosure/consent controls. Saving is explicitly described
-as private and not sending. Optional removal, download and print actions are secondary.
-The large Submit section is removed; native More information and Download and print details
-hold longer explanations/tools. Success and error feedback appears beside the writing controls.
+Failure logging emits only `student_ai` plus one fixed code per attempt:
+`configuration_missing` (unavailable), `invalid_response`, `invalid_content`, `empty_content`,
+`completion_limit`, `content_filtered`, `refused`, `unexpected_tool_call`, `unexpected_finish`,
+`provider_access_denied`, `provider_rate_limited`, `provider_timeout`, or `provider_request_failed`.
+Provider categories use only allowlisted numeric HTTP status values when available. A binding
+exception without such a status stays generic. No IDs, raw errors, prompts, approved knowledge,
+answers, reasoning, tokens or credentials are logged or added to the student API/DB schema.
+Frontend refresh now explicitly says “AI answer failed” while retaining the question/staff reply.
 
-Private-by-default, conditional AI processing of text only, and avoidance of sensitive
-information stay visible. Optional unchecked consent explicitly includes question, attachments
-and AI/staff replies. Selecting it displays the irreversible-public-copies warning before the
-send button. Other writing areas retain public-only submission, with concise wording and
-unchecked consent. Existing autosave, revision/submission requests, themes and backend checks
-are unchanged. No AI-writing-feedback feature was added.
+Local evidence: 8 focused tests passed with
+`node --test --test-name-pattern='AI|Gemma|isolated staging uses' test/student-workspace.test.cjs`.
+Covers request parameters, supported/malformed responses, truncation, blocks, exceptions,
+bounded log contents, privacy, D1 failed/null persistence, no retry and staging isolation.
+`node scripts/check-student-workspace.cjs --ai-status` passes mocked pending → failed → generated
+refresh and retained staff correction without resubmission. `git diff --check` passes.
+These are synthetic local checks, not live inference or semantic-quality acceptance.
 
-Fresh local validation: `node scripts/check-student-workspace.cjs --question-ux` passed at
-320/390/768/1440px using intercepted synthetic fixtures only. It verifies autosave, save without
-sending, private/public question request fields, the conditional copies warning, retained drafts,
-keyboard-expandable details, ODT/print and no overflow. All four other areas reject unchecked
-publication and submit publicly when explicitly checked. Mobile private and desktop public
-question screenshots were inspected; artifacts stay ignored under `artifacts/portal-review/`.
-`node --check` for the edited scripts and `git diff --check` passed. Existing unrelated acceptance
-was not repeated; no hosted AI/email/account acceptance is claimed.
+## Exact next live check — separate authorization required
 
-Changed runtime files: `student-account/index.html`, `shared/student-workspace.js`,
-`shared/portal.css`. Extended the existing mocked browser check; no new infrastructure, backend,
-schema or workflow metadata changes. Registry unchanged. Draft PR only; no merge, deploy,
-production-setting changes, live AI, emails or remote data writes. Earlier security risks and
-unverified launch checks remain unresolved.
+1. After separately approved merge/deployment, record the actual serving commit/deployment.
+   Confirm the existing production AI binding and approved knowledge; do not change settings,
+   billing, model or secrets. Use existing application logs; do not enable payload logging.
+2. Under explicit approval for one synthetic production question, sign in with the approved
+   test identity and send “What should I do if the approved KETSO information does not answer
+   my question?” once, private, with no attachment or sensitive data. Do not replay old failures.
+3. Use Refresh answers (read-only) and inspect that new row only via the existing operator
+   read-only workflow. Expect ai_status=generated, nonempty ai_answer, public=0, visible
+   educational/non-donor notice and a staff referral when facts are missing. Confirm the UI
+   shows the persisted answer and retains any existing staff correction. Record status and
+   redacted outcome, not student content or raw provider responses.
+4. If failed, record only the fixed diagnostic code and deployment/time. `completion_limit`
+   demonstrates truncation of that attempt, not necessarily reasoning; access/rate/timeout
+   codes point to corresponding operator checks. A generic binding error requires operator
+   account/service investigation without copying raw errors. Pending alone can reflect
+   waitUntil interruption and is not success. Stop after the single attempt; no automatic
+   resend, quota/billing change or backfill. Broader adversarial/privacy launch gates remain open.
+
+No live AI, emails, remote data writes, migrations, settings changes, merge or deployment were
+performed. Existing signing-key risk and other acceptance gaps remain unresolved.
