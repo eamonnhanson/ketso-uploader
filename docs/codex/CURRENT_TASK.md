@@ -23,3 +23,55 @@ On uploader task/academy-content-integration branch update draft PR #49, or crea
 
 ## Validation and deliverables
 Focused local tests: all ten mappings and duplicate ID preserved; eight required keys/order and legacy compatibility; explicit supplementary/no points; safe content-only API; UI navigation and click-to-load/fallback, unavailable fields, old API/error handling, mobile layout, unchanged other courses. Existing test infrastructure only, no broad reruns unless required by regression. Update existing workflow registry only for actual workflow changes; no parallel registry. Report actual changed files, tests, dependencies and remaining blockers. No production SQL, student data, live AI, emails, settings changes, migrations, merge/deploy, website edits or new resources. Open draft PRs only. Preserve active production settings despite stale disabled-state notes and existing security/acceptance gaps.
+
+## Implementation result — 29 November 2026
+
+Phases 2 and 3 implemented locally; no release or phase-4 work performed.
+The phase-1 report remains historical evidence. Its missing-video and pending Composting
+classification notes are superseded by the owner decisions above, not silently rewritten.
+
+- Backend draft [PR #72](https://github.com/eamonnhanson/ptb-tree-map/pull/72),
+  branch `task/academy-content-registry`, commit `6dab3479afaaba787ba39521c63f8d9525855c09`,
+  based on main `043b84fa667b00b432ccfccd735bf60cf339a310`: `api/academyCourses.js`
+  holds additive teaching details, separate resources, validated URLs/YouTube IDs and an
+  explicit public projection; `server.js` uses it on the existing course endpoint.
+  Existing response fields, accepted keys, required order and other courses are unchanged.
+- Uploader draft [PR #49](https://github.com/eamonnhanson/ketso-uploader/pull/49),
+  branch `task/academy-content-integration`, main baseline
+  `1132e1f9bdd12fd9cdb81c29157e150b41f866dd`: `shared/academy-content.js` reads the API,
+  renders native keyboard-accessible lesson details and separate resources, and loads the
+  YouTube privacy-enhanced player only on click. `shared/portal-course.js` integrates it only
+  for Online Agroforestry; `academy/online/index.html` and scoped `shared/portal.css` present
+  Watch / Do / Upload / Reflect. External video/source links remain available. Old API or
+  network failure shows an outline and explains unavailable details. No submission controls.
+- The backend remains the sole editorial content authority. The existing browser registry
+  is used only for legacy workflows/network fallback; no new manually maintained copy.
+  No automation workflow changed, so workflow-registry.csv remains unchanged.
+
+Validation (local, no real services):
+- Backend: 60 passing tests across `test/academyContent.test.js`, `test/academyCourses.test.js`,
+  `test/ketsoAdminProxy.test.js`, `test/adminReviewFrontend.test.js`.
+- Uploader: 14 passing tests across `test/academy-content.test.cjs`, `test/portal.test.cjs`,
+  `test/donor-investor-course.test.cjs`.
+- Extended existing `scripts/check-portal.cjs --academy-content`: Chromium at
+  320/390/768/1024/1440px using a temporary JSON fixture generated from the actual backend
+  `publicAcademyCourses()` response. All external traffic intercepted: ten resources/eight
+  required lessons, keyboard opening, no early player, explicit player click, exact fallback
+  link, old/offline response, no horizontal overflow, no writes and no browser errors passed.
+  Run with `ACADEMY_CONTENT_FIXTURE=/path/to/generated-response.json`; fixture envelope is
+  `{ "ok": true, "courses": publicAcademyCourses() }`. No student data or maintained snapshot.
+- `git diff --check` passed in both repositories; unrelated suites not repeated.
+
+Release dependency: after separate approval, backend #72 must deploy before uploader #49
+for full details. The uploader safely tolerates the older backend; no new configuration,
+permissions, migrations or resources are required. Existing CORS permits the production Pages
+origin and immutable preview hosts; use an already permitted immutable preview URL for later
+hosted acceptance, not a newly allowed branch origin. Neither PR is merged or deployed here.
+
+Remaining limits: Climate Change/CO2 share the owner-supplied video for editorial review;
+playback/embedding and quiz availability are not live-verified. Only Tree Health and Erosion
+have evidenced quiz/practical/reflection details; other unknowns remain unavailable with source
+fallback. No transcript is invented. Phase 4 authenticated private submission/progress work is
+not implemented; legacy write/public-file risks remain and are not exposed through new controls.
+Historical results, privacy choices, AI/workspace behavior and production settings are untouched.
+Existing signing-key and hosted acceptance risks in ACCEPTANCE.md remain open.

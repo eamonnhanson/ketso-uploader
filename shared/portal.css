@@ -87,3 +87,14 @@ body[data-portal-section] main{background:var(--section-soft);border:1px solid c
 #writingPanel details{background:transparent;border-color:color-mix(in srgb,var(--area-color) 30%,white);padding:.75rem 1rem}
 #writingPanel summary{cursor:pointer;color:var(--area-color);font-weight:700;min-height:28px}
 #writingPanel #submissionStatus:empty,#writingPanel #attachments:empty{display:none}
+
+/* Read-only lesson content: native disclosure works with keyboard and narrow screens. */
+.lesson-list{padding-left:1.5rem;min-width:0}
+.lesson-list>li{margin:.75rem 0;min-width:0}
+.lesson-list details{background:#fff;border:1px solid var(--section-color);border-radius:.5rem;padding:clamp(.75rem,2vw,1.25rem);min-width:0}
+.lesson-list summary{cursor:pointer;font-weight:700;color:var(--section-text);min-height:44px;padding:.5rem 0}
+.lesson-list h3{margin-top:1.5rem}
+.lesson-link{display:block;margin:.75rem 0;overflow-wrap:anywhere}
+.lesson-list button{display:block;max-width:100%;white-space:normal;min-height:44px}
+.lesson-video{display:block;width:100%;max-width:800px;aspect-ratio:16/9;height:auto;border:0;margin:1rem 0}
+.lesson-resources{margin:1.5rem 0}

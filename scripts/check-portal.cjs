@@ -17,7 +17,51 @@ async function checkActive(page,selected,panel,heading,color){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'active content does not overflow');
  assert.ok(await heading.isVisible());
 }
+// Optional cross-repository fixture is generated from publicAcademyCourses(); never fetch live data.
+async function checkContent(){
+ const payload=JSON.parse(await fs.readFile(process.env.ACADEMY_CONTENT_FIXTURE,'utf8'));
+ const course=payload.courses.online_tree_planting;
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+ try{for(const width of [320,390,768,1024,1440]){
+  const context=await browser.newContext({viewport:{width,height:900}});let mode='current',players=0,writes=0;
+  await context.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url());if(request.method()!=='GET')writes++;
+   if(url.hostname==='ptb-tree-map.onrender.com'){
+    assert.equal(url.pathname,'/api/academy-courses');assert.equal(request.headers().cookie,undefined);assert.equal(request.headers().referer,undefined);
+    if(mode==='offline')return route.abort();
+    const data=JSON.parse(JSON.stringify(payload));if(mode==='old')delete data.courses.online_tree_planting.content;
+    return route.fulfill({json:data,headers:{'Access-Control-Allow-Origin':'*'}});
+   }
+   if(url.hostname==='www.youtube-nocookie.com'){players++;return route.fulfill({contentType:'text/html',body:'Offline video fixture'});}
+   if(url.origin!=='https://portal.test')return route.abort();
+   if(url.pathname.startsWith('/api/'))return route.fulfill({json:{students:[]}});
+   const file=path.join(root,url.pathname,url.pathname.endsWith('/')?'index.html':'');
+   try{return route.fulfill({body:await fs.readFile(file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});}catch{return route.fulfill({status:404,body:'Not found'});}
+  });
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('https://portal.test/academy/online/');await page.getByText(/Select a lesson to see/).waitFor();
+  assert.equal(await page.locator('details').count(),10);assert.equal(await page.locator('#courseModules>li').count(),8);
+  assert.equal(await page.locator('nav a').count(),5);assert.equal(players,0);
+  assert.deepEqual(await page.locator('#courseModules summary').allTextContents(),course.requiredLessons.map(id=>course.lessons[id]));
+  const summary=page.locator('#courseModules summary').first();await summary.focus();await summary.press('Enter');
+  assert.equal(await page.locator('#courseModules details').first().getAttribute('open'),'');
+  const first=page.locator('#courseModules details').first();
+  assert.equal(await first.getByRole('link',{name:'Open video on YouTube (new tab)',exact:true}).getAttribute('href'),course.content.lessons[course.requiredLessons[0]].video.url);
+  await first.getByRole('button',{name:'Load video player'}).click();await page.locator('iframe').waitFor();
+  assert.equal(await page.locator('iframe').count(),1);assert.doesNotMatch(await page.locator('iframe').getAttribute('src'),/autoplay/);
+  await page.waitForFunction(()=>document.querySelector('iframe')?.contentWindow);assert.equal(players,1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'expanded content must not overflow');
+  const box=await page.locator('iframe').boundingBox();assert.ok(box.width<=width);
+  assert.equal(await page.locator('form,input,textarea').count(),0);assert.equal(writes,0);
+  mode='old';await page.reload();await page.getByText(/not available from the course service yet/).waitFor();assert.equal(await page.locator('#courseModules>li').count(),8);
+  mode='offline';await page.reload();await page.getByText(/Please reload to try again/).waitFor();assert.ok(await page.locator('#courseModules>li').count()>0);
+  assert.deepEqual(errors,[]);assert.equal(writes,0);await context.close();
+ }
+ console.log('Academy content browser check passed at 320/390/768/1024/1440px: actual backend fixture, ten resources, eight stable lessons, keyboard details, deferred player, source fallback, old/offline API, no overflow or writes.');
+ }finally{await browser.close();}
+}
 (async()=>{
+ if(process.argv.includes('--academy-content'))return checkContent();
  await fs.mkdir(out,{recursive:true});const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  try{for(const width of [320,390,768,1024,1440]){
   const context=await browser.newContext({viewport:{width,height:900}});let writes=0,enabled=false,registration,signedIn=false,linked=false,pending=false,conflict=false,connects=0,failSave=false;const drafts=new Map();
