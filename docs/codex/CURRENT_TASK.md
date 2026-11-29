@@ -15,3 +15,34 @@ User requests clear action hierarchy and much less visible instructional text in
 ## Handover
 
 PR #46 merged at 1d04ed860077a5919d68bf63a71ad7ec0c520090; owner screenshot shows active purple tab and matching panel in production. Backend #71 and uploader #45 previously merged. Registration email/sign-in and existing linked profile/draft persistence observed. Actual AI response still not tested; automatic linking of previously unlinked account, password recovery and account isolation remain unverified. Private writing feedback is separate potential functionality, not authorized here. Prior signing-key risk remains unresolved. See existing ACCEPTANCE.md and EMAIL_SECURITY_ACCEPTANCE.md. Keep workflow-registry.csv sole inventory.
+
+## Implementation and local evidence — 29 November 2026
+
+Implemented from task commit `ca54719`, based on main `1d04ed860077a5919d68bf63a71ad7ec0c520090`.
+“Send question” is the solid purple primary action beside an outlined “Save draft”, following
+the editor/attachment and essential disclosure/consent controls. Saving is explicitly described
+as private and not sending. Optional removal, download and print actions are secondary.
+The large Submit section is removed; native More information and Download and print details
+hold longer explanations/tools. Success and error feedback appears beside the writing controls.
+
+Private-by-default, conditional AI processing of text only, and avoidance of sensitive
+information stay visible. Optional unchecked consent explicitly includes question, attachments
+and AI/staff replies. Selecting it displays the irreversible-public-copies warning before the
+send button. Other writing areas retain public-only submission, with concise wording and
+unchecked consent. Existing autosave, revision/submission requests, themes and backend checks
+are unchanged. No AI-writing-feedback feature was added.
+
+Fresh local validation: `node scripts/check-student-workspace.cjs --question-ux` passed at
+320/390/768/1440px using intercepted synthetic fixtures only. It verifies autosave, save without
+sending, private/public question request fields, the conditional copies warning, retained drafts,
+keyboard-expandable details, ODT/print and no overflow. All four other areas reject unchecked
+publication and submit publicly when explicitly checked. Mobile private and desktop public
+question screenshots were inspected; artifacts stay ignored under `artifacts/portal-review/`.
+`node --check` for the edited scripts and `git diff --check` passed. Existing unrelated acceptance
+was not repeated; no hosted AI/email/account acceptance is claimed.
+
+Changed runtime files: `student-account/index.html`, `shared/student-workspace.js`,
+`shared/portal.css`. Extended the existing mocked browser check; no new infrastructure, backend,
+schema or workflow metadata changes. Registry unchanged. Draft PR only; no merge, deploy,
+production-setting changes, live AI, emails or remote data writes. Earlier security risks and
+unverified launch checks remain unresolved.

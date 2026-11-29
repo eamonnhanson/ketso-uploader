@@ -74,3 +74,16 @@ body[data-portal-section] main{background:var(--section-soft);border:1px solid c
 .portal-tabs .portal-destination:focus-visible,#areas button:focus-visible{outline:3px solid #1E211E;outline-offset:3px}
 @media(max-width:900px){#areas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:540px){#areas{grid-template-columns:repeat(2,minmax(0,1fr))}#areas button:last-child{grid-column:1/-1}}
+
+/* Keep sending/publishing distinct from saving and optional writing tools. */
+#writingPanel .writing-actions{margin-top:.75rem}
+#writingPanel .writing-action-buttons{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+#writingPanel .writing-action-buttons button{margin:0}
+#writingPanel #submit{font-weight:700;padding:.8rem 1.2rem}
+#writingPanel .secondary-action{background:transparent;color:var(--area-color);border:1px solid currentColor}
+#writingPanel #saveHint{font-size:.95rem;margin:.5rem 0}
+#writingPanel .public-choice{font-size:.95rem}
+#writingPanel #publicWarning{padding:.65rem;border-left:3px solid var(--area-color);background:#fff}
+#writingPanel details{background:transparent;border-color:color-mix(in srgb,var(--area-color) 30%,white);padding:.75rem 1rem}
+#writingPanel summary{cursor:pointer;color:var(--area-color);font-weight:700;min-height:28px}
+#writingPanel #submissionStatus:empty,#writingPanel #attachments:empty{display:none}
