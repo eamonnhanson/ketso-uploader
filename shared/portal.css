@@ -98,3 +98,9 @@ body[data-portal-section] main{background:var(--section-soft);border:1px solid c
 .lesson-list button{display:block;max-width:100%;white-space:normal;min-height:44px}
 .lesson-video{display:block;width:100%;max-width:800px;aspect-ratio:16/9;height:auto;border:0;margin:1rem 0}
 .lesson-resources{margin:1.5rem 0}
+
+.lesson-submission label{display:block;margin:1rem 0}
+.lesson-submission textarea,.lesson-submission input[type=file]{display:block;width:100%;max-width:100%}
+.lesson-submission textarea{font:inherit;resize:vertical}
+.lesson-submission input[type=checkbox]{width:auto;margin-right:.5rem}
+.lesson-submission p{white-space:pre-wrap}

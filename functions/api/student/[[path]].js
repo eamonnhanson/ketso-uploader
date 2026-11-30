@@ -1,3 +1,4 @@
+import {lessonAccount,privateLessonFile,reviewerFileService} from '../../_shared/academy-submissions.js';
 import {portalReady,registrationIntent,saveIntent,portalAccount,academyCall} from '../../_shared/academy-portal.js';
 import {isStudentStaging,allowedStagingHost,stagingDenied} from '../../_shared/staging-policy.js';
 import {account,check,cookie,loginLimit,loginFailed,digest,now,passwordHash,publicAccount,randomToken,rate,readJSON,sameOrigin,sessionToken,validatePassword} from '../../_shared/student-security.js';
@@ -44,6 +45,15 @@ export async function onRequest(context){
   if(centralRegistration)check(portalReady(env,staging),'Academy registration is temporarily unavailable. No account or enrolment was created.',503);
   if(path.join('/')==='email/authorize')return response(await authorizeEmail(request,env));
   if(path.join('/')==='email/callback')return response(await emailCallback(request,env));
+  if(path[0]==='academy-file-service'){
+   check(portalReady(env,staging),'Academy integration is unavailable.',503);
+   return await reviewerFileService(request,env);
+  }
+  if(path[0]==='academy-public-file'&&method==='GET'){
+   check(portalReady(env,staging),'Academy integration is unavailable.',503);
+   const data=await academyCall(env,'00000000-0000-0000-0000-000000000000','public-lesson-file',{review_id:path[1]});
+   return await privateLessonFile(env,data.private_file_key);
+  }
   if(method!=='GET')sameOrigin(request);
   if(path[0]==='email'&&path.length===2&&method==='POST')return response(await emailRequest(request,env,path[1],context));
   if((path[0]==='auth'||centralRegistration) && method==='POST'){
@@ -126,6 +136,7 @@ export async function onRequest(context){
    check(updated,'Question not found.',404);return response({ok:true});
   }
   if(path[0]==='files'&&method==='GET'){
+   check(!path[1]?.startsWith('academy'),'File not found.',404);
    const file=await db.prepare('SELECT * FROM student_files WHERE id=?').bind(path[1]||'').first();check(file,'File not found.',404);
    const published=await db.prepare(`SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.public=1 AND f.value=? LIMIT 1`).bind(file.id).first();
    if(!published){if(request.headers.has('X-Admin-Key')){await staff(request,env);const attached=await db.prepare("SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.area='question' AND f.value=? LIMIT 1").bind(file.id).first();check(attached,'File not found.',404);}else{const a=await account(request,db);check(a.id===file.account_id,'File not found.',404);}}
@@ -149,11 +160,15 @@ export async function onRequest(context){
    const object=await env.STUDENT_PRIVATE_FILES.get(profile.photo_key);check(object,'Photograph not found.',404);
    return new Response(object.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }
+  if(path[0]==='portal'&&path[1]?.startsWith('lesson-')){
+   check(portalReady(env,staging),'Academy integration is unavailable.',503);
+   const result=await lessonAccount(request,env,a,path[1]);return result instanceof Response?result:response(result);
+  }
   if(path[0]==='portal'){check(portalReady(env,staging),'Academy integration is unavailable.',503);return response(await portalAccount(request,env,a,path[1]));}
   if(path[0]==='me'&&method==='GET'){
    const drafts=await db.prepare('SELECT area,content,revision FROM student_drafts WHERE account_id=?').bind(a.id).all();
    const submissions=await db.prepare('SELECT * FROM student_submissions WHERE account_id=? ORDER BY created_at DESC').bind(a.id).all();
-   const files=await db.prepare('SELECT id,name FROM student_files WHERE account_id=?').bind(a.id).all();
+   const files=await db.prepare('SELECT id,name FROM student_files WHERE account_id=? AND id NOT LIKE \'academy/%\'').bind(a.id).all();
    return response({account:publicAccount(a),drafts:drafts.results.map(x=>({...x,content:JSON.parse(x.content)})),submissions:submissions.results.map(x=>({...x,content:JSON.parse(x.content)})),files:files.results});
   }
   if(path[0]==='link'&&method==='POST'){
