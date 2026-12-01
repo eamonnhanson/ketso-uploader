@@ -7,7 +7,7 @@
       return url.protocol === 'https:' && !url.username && !url.password && !url.port && allowed.includes(url.hostname) ? value : null;
     } catch { return null; }
   }
-  function renderItem(document, title, item, label) {
+  function renderItem(document, title, item, label, lessonKey) {
     const li = document.createElement('li');
     const details = document.createElement('details');
     const summary = document.createElement('summary');
@@ -47,7 +47,8 @@
     add('h3', 'Upload / Reflect');
     if (typeof item.reflection === 'string') add('p', item.reflection);
     else add('p', 'Reflection instructions are not available here yet.');
-    add('p', 'Integrated lesson submission is not yet available. Viewing videos or opening quizzes does not award points or mark a lesson complete.');
+    if(lessonKey && global.KetsoAcademySubmissions)global.KetsoAcademySubmissions.mount(details,lessonKey);
+    else add('p', (lessonKey ? 'Integrated lesson submission is not yet available. ' : 'This resource does not accept assessed submissions. ') + 'Viewing videos or opening quizzes does not award points or mark a lesson complete.');
     return li;
   }
   async function load({ document, list, fallback, fetch: request }) {
@@ -69,7 +70,7 @@
         return;
       }
       for (const id of course.requiredLessons) {
-        list.append(renderItem(document, course.lessons[id] || id, course.content.lessons[id] || {}));
+        list.append(renderItem(document, course.lessons[id] || id, course.content.lessons[id] || {}, undefined, id));
       }
       for (const kind of ['introductory', 'supplementary']) {
         const resources = course.content.resources.filter(item => item.kind === kind);

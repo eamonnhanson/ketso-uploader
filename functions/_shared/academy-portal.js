@@ -19,7 +19,7 @@ export async function academyCall(env,subject,action,fields={}){
  const path='/api/academy-portal/'+action,body=JSON.stringify({issuer:env.ACADEMY_PORTAL_ISSUER,subject,...fields}),timestamp=String(Date.now());
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.ACADEMY_PORTAL_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const signature=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(`${timestamp}\nPOST\n${path}\n${body}`))),b=>b.toString(16).padStart(2,'0')).join('');
- let r;try{r=await fetch('https://ptb-tree-map.onrender.com'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Academy-Timestamp':timestamp,'X-Academy-Signature':signature},body,redirect:'manual',signal:AbortSignal.timeout(15000)});}catch{check(false,'Academy service is unavailable. Your private work is saved.',503);}
+ let r;try{r=await fetch('https://ptb-tree-map.onrender.com'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Academy-Timestamp':timestamp,'X-Academy-Signature':signature},body,redirect:'manual',signal:AbortSignal.timeout(15000)});}catch{check(false,action.startsWith('lesson-')?'Academy service is unavailable. Check your submission history before starting new work.':'Academy service is unavailable. Your private work is saved.',503);}
  check(r.ok,'Academy integration could not complete. Retry later or ask staff to resolve your profile identity.',[403,409,404].includes(r.status)?r.status:503);
  return r.json();
 }

@@ -19,11 +19,12 @@ async function checkActive(page,selected,panel,heading,color){
 }
 // Optional cross-repository fixture is generated from publicAcademyCourses(); never fetch live data.
 async function checkContent(){
+ const secureMode=process.argv.includes('--academy-submissions');
  const payload=JSON.parse(await fs.readFile(process.env.ACADEMY_CONTENT_FIXTURE,'utf8'));
  const course=payload.courses.online_tree_planting;
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  try{for(const width of [320,390,768,1024,1440]){
-  const context=await browser.newContext({viewport:{width,height:900}});let mode='current',players=0,writes=0;
+  const context=await browser.newContext({viewport:{width,height:900}});let mode='current',players=0,writes=0,signedIn=secureMode,attempts=0,fileUploads=0,withdrawals=0;const receipts=new Map();let saved=null;
   await context.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());if(request.method()!=='GET')writes++;
    if(url.hostname==='ptb-tree-map.onrender.com'){
@@ -34,6 +35,21 @@ async function checkContent(){
    }
    if(url.hostname==='www.youtube-nocookie.com'){players++;return route.fulfill({contentType:'text/html',body:'Offline video fixture'});}
    if(url.origin!=='https://portal.test')return route.abort();
+   if(url.pathname.startsWith('/api/student/portal/lesson-')){
+    const action=url.pathname.split('/').pop();
+    if(!signedIn)return route.fulfill({status:401,json:{error:'Please sign in.'}});
+    if(action==='lesson-progress')return route.fulfill({json:{ok:true,required_count:8,approved_required:saved?.review_status==='approved'?1:0,lessons:course.requiredLessons.map(lesson_key=>({lesson_key,status:saved?.lesson_key===lesson_key?saved.review_status:'not_submitted',submissions:saved?.lesson_key===lesson_key?[saved]:[]}))}});
+    if(action==='lesson-upload'){fileUploads++;return route.fulfill({json:{ok:true,id:'academy/11111111-1111-4111-8111-111111111111/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'tree.png'}});}
+    if(action==='lesson-submit'){
+     attempts++;const body=request.postDataJSON();assert.equal(body.publish,false);assert.equal(body.academy_student_id,undefined);
+     if(receipts.has(body.request_id))assert.deepEqual(body,receipts.get(body.request_id));else receipts.set(body.request_id,body);
+     saved={id:'17',portal_submission_id:body.request_id,lesson_key:body.lesson_key,caption:body.reflection,points_awarded:0,review_status:'pending',consent_given:false};
+     if(attempts===1)return route.fulfill({status:503,json:{error:'Synthetic response lost.'}});
+     return route.fulfill({json:{ok:true,id:'17'}});
+    }
+    if(action==='lesson-visibility'){withdrawals++;assert.equal(request.postDataJSON().publish,false);saved.consent_given=false;return route.fulfill({json:{ok:true}});}
+    return route.fulfill({status:404,json:{error:'Unknown fixture request'}});
+   }
    if(url.pathname.startsWith('/api/'))return route.fulfill({json:{students:[]}});
    const file=path.join(root,url.pathname,url.pathname.endsWith('/')?'index.html':'');
    try{return route.fulfill({body:await fs.readFile(file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});}catch{return route.fulfill({status:404,body:'Not found'});}
@@ -52,16 +68,36 @@ async function checkContent(){
   await page.waitForFunction(()=>document.querySelector('iframe')?.contentWindow);assert.equal(players,1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'expanded content must not overflow');
   const box=await page.locator('iframe').boundingBox();assert.ok(box.width<=width);
-  assert.equal(await page.locator('form,input,textarea').count(),0);assert.equal(writes,0);
+  if(secureMode){
+   const form=first.locator('form');await form.waitFor({state:'visible'});
+   assert.equal(await page.locator('.lesson-submission').count(),8);assert.equal(await page.locator('input[type=checkbox]:checked').count(),0);
+   await form.locator('textarea').fill('Synthetic observation retained through a lost response.');
+   await form.locator('input[type=file]').setInputFiles({name:'tree.png',mimeType:'image/png',buffer:Buffer.from([137,80,78,71,13,10,26,10])});
+   await form.getByRole('button',{name:'Submit for review',exact:true}).click();
+   await form.getByRole('button',{name:'Retry same submission',exact:true}).waitFor();
+   assert.equal(await form.locator('textarea').isDisabled(),true);assert.match(await form.locator('textarea').inputValue(),/retained/);
+   await form.getByRole('button',{name:'Retry same submission',exact:true}).click();
+   await form.getByText('Submission 17 received for review. You do not need to submit it again.',{exact:true}).waitFor();
+   assert.equal(fileUploads,1);assert.equal(attempts,2);assert.equal(receipts.size,1);
+   assert.equal(await form.locator('textarea').inputValue(),'');assert.match(await first.textContent(),/Your lesson: pending/);
+   saved.review_status='approved';saved.points_awarded=1;saved.consent_given=true;
+   await page.reload();await page.getByText(/Your lesson: approved/).waitFor({state:'attached'});
+   await page.locator('#courseModules summary').first().click();
+   await page.getByRole('button',{name:'Withdraw publication consent'}).click();
+   await page.getByRole('button',{name:'Withdraw publication consent'}).waitFor({state:'detached'});assert.equal(withdrawals,1);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'submission history and form do not overflow');
+   signedIn=false;await page.reload();await page.getByText('Sign in to submit work and see your personal progress.').first().waitFor({state:'attached'});
+   assert.equal(await page.locator('.lesson-submission form:not([hidden])').count(),0);
+  }else{assert.equal(await page.locator('.lesson-submission form:not([hidden])').count(),0);assert.equal(writes,0);}
   mode='old';await page.reload();await page.getByText(/not available from the course service yet/).waitFor();assert.equal(await page.locator('#courseModules>li').count(),8);
   mode='offline';await page.reload();await page.getByText(/Please reload to try again/).waitFor();assert.ok(await page.locator('#courseModules>li').count()>0);
-  assert.deepEqual(errors,[]);assert.equal(writes,0);await context.close();
+  assert.deepEqual(errors,[]);assert.equal(writes,secureMode?4:0);await context.close();
  }
- console.log('Academy content browser check passed at 320/390/768/1024/1440px: actual backend fixture, ten resources, eight stable lessons, keyboard details, deferred player, source fallback, old/offline API, no overflow or writes.');
+ console.log((secureMode?'Secure submission retry, private defaults, withdrawal and sign-in guidance; ':'')+'Academy content browser check passed at 320/390/768/1024/1440px: actual backend fixture, ten resources, eight stable lessons, keyboard details, deferred player, source fallback, old/offline API, no overflow or live writes.');
  }finally{await browser.close();}
 }
 (async()=>{
- if(process.argv.includes('--academy-content'))return checkContent();
+ if(process.argv.includes('--academy-content')||process.argv.includes('--academy-submissions'))return checkContent();
  await fs.mkdir(out,{recursive:true});const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  try{for(const width of [320,390,768,1024,1440]){
   const context=await browser.newContext({viewport:{width,height:900}});let writes=0,enabled=false,registration,signedIn=false,linked=false,pending=false,conflict=false,connects=0,failSave=false;const drafts=new Map();

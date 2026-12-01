@@ -107,3 +107,12 @@ test('online page loads adapter first and responsive CSS bounds player and contr
   assert.match(css, /\.lesson-list button\{[^}]*max-width:100%[^}]*min-height:44px/);
   assert.match(css, /\.lesson-list summary\{[^}]*min-height:44px/);
 });
+
+
+test('only required lesson keys mount the secure submission adapter', async () => {
+  const p = setup(), mounted = [];
+  const context = vm.createContext({ URL, AbortSignal, KetsoAcademySubmissions: { mount(host, key) { mounted.push(key); } } });
+  vm.runInContext(source, context);
+  await context.KetsoAcademyContent.load({ ...p, fetch: async () => ({ ok: true, json: async () => ({ ok: true, courses: { online_tree_planting: course() } }) }) });
+  assert.deepEqual(mounted, ['stable_key']);
+});
