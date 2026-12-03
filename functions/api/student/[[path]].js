@@ -7,12 +7,13 @@ import {emailReady,queueEmail,dispatchEmail,emailCallback,emailRequest,authorize
 const LEGACY='https://ptb-tree-map.onrender.com';
 const response=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fileType=name=>({pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',odt:'application/vnd.oasis.opendocument.text',txt:'text/plain',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'}[name.split('.').pop().toLowerCase()]||'application/octet-stream');
+const publicFilename=name=>'attachment.'+({pdf:'pdf',docx:'docx',odt:'odt',txt:'txt',jpg:'jpg',jpeg:'jpeg',png:'png'}[name.split('.').pop().toLowerCase()]||'bin');
 const encodedFilename=name=>encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-async function withAttachments(db,row){
+async function withAttachments(db,row,publicView=false){
  const content=JSON.parse(row.content),attachments=[];
  for(const id of content.files){
   const file=await db.prepare('SELECT id,name FROM student_files WHERE id=? AND account_id=?').bind(id,row.account_id).first();
-  if(file)attachments.push(file);
+  if(file)attachments.push(publicView?{id:file.id,name:publicFilename(file.name)}:file);
  }
  return {...row,content,attachments};
 }
@@ -52,7 +53,7 @@ export async function onRequest(context){
   if(path[0]==='academy-public-file'&&method==='GET'){
    check(portalReady(env,staging),'Academy integration is unavailable.',503);
    const data=await academyCall(env,'00000000-0000-0000-0000-000000000000','public-lesson-file',{review_id:path[1]});
-   return await privateLessonFile(env,data.private_file_key);
+   return await privateLessonFile(env,data.private_file_key,{publicDownload:true});
   }
   if(method!=='GET')sameOrigin(request);
   if(path[0]==='email'&&path.length===2&&method==='POST')return response(await emailRequest(request,env,path[1],context));
@@ -122,7 +123,7 @@ export async function onRequest(context){
    const a=await db.prepare('SELECT id,name,legacy_student_id FROM student_accounts WHERE id=? OR legacy_student_id=?').bind(path[1]||'',path[1]||'').first();
    check(a,'Profile not found.',404);
    const rows=await db.prepare('SELECT id,account_id,area,content,created_at,ai_answer,ai_status,staff_answer FROM student_submissions WHERE account_id=? AND public=1 ORDER BY created_at DESC').bind(a.id).all();
-   return response({account:publicAccount(a),submissions:await Promise.all(rows.results.map(async x=>{const {account_id,...item}=await withAttachments(db,x);return item;}))});
+   return response({account:rows.results.length?{name:a.name,legacy_student_id:a.legacy_student_id}:{name:'Student'},submissions:await Promise.all(rows.results.map(async x=>{const {account_id,...item}=await withAttachments(db,x,true);return item;}))});
   }
   if(path[0]==='staff'){
    await staff(request,env);
@@ -138,11 +139,11 @@ export async function onRequest(context){
   if(path[0]==='files'&&method==='GET'){
    check(!path[1]?.startsWith('academy'),'File not found.',404);
    const file=await db.prepare('SELECT * FROM student_files WHERE id=?').bind(path[1]||'').first();check(file,'File not found.',404);
-   const published=await db.prepare(`SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.public=1 AND f.value=? LIMIT 1`).bind(file.id).first();
-   if(!published){if(request.headers.has('X-Admin-Key')){await staff(request,env);const attached=await db.prepare("SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.area='question' AND f.value=? LIMIT 1").bind(file.id).first();check(attached,'File not found.',404);}else{const a=await account(request,db);check(a.id===file.account_id,'File not found.',404);}}
+   const published=await db.prepare(`SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.public=1 AND s.account_id=? AND f.value=? LIMIT 1`).bind(file.account_id,file.id).first();
+   if(!published){if(request.headers.has('X-Admin-Key')){await staff(request,env);const attached=await db.prepare("SELECT s.id FROM student_submissions s, json_each(s.content,'$.files') f WHERE s.area='question' AND s.account_id=? AND f.value=? LIMIT 1").bind(file.account_id,file.id).first();check(attached,'File not found.',404);}else{const a=await account(request,db);check(a.id===file.account_id,'File not found.',404);}}
    check(env.STUDENT_PRIVATE_FILES,'Private storage is unavailable.',503);
    const object=await env.STUDENT_PRIVATE_FILES.get(file.id);check(object,'File not found.',404);
-   return new Response(object.body,{headers:{'Content-Type':fileType(file.name),'Content-Disposition':`attachment; filename*=UTF-8''${encodedFilename(file.name)}`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox"}});
+   return new Response(object.body,{headers:{'Content-Type':fileType(file.name),'Content-Disposition':`attachment; filename*=UTF-8''${encodedFilename(published?publicFilename(file.name):file.name)}`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox"}});
   }
   if(path[0]==='portal'&&method==='GET'&&['public-profiles','public-profile','public-photo'].includes(path[1])){
    check(portalReady(env,staging),'Academy integration is unavailable.',503);
