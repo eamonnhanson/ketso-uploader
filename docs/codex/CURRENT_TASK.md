@@ -1,4 +1,45 @@
-# Current task — Student Portal privacy hardening
+# Current task: Student Portal privacy release verification
+
+## Current release state: 12 December 2026
+
+The owner authorized completing uploader PR #51 after backend PR #77 was verified
+live. The merge and production release are complete. Earlier candidate-only and
+no-release statements below describe historical scope and evidence.
+
+- Backend: fresh Render inspection confirms `ptb-tree-map` deployment
+  `dep-dceimdmq1p3s73chq7tg` is live at
+  `6ee4cdc608702d2637ca6f00b7c38808af45049d`. The
+  [GitHub comparison](https://github.com/eamonnhanson/ptb-tree-map/compare/0e0e7e185f0b6d56ca09824902e448a2307c2da7...6ee4cdc608702d2637ca6f00b7c38808af45049d)
+  confirms it includes privacy commit `0e0e7e185f0b6d56ca09824902e448a2307c2da7`
+  from PR #77; the one subsequent commit changes only Operations Console files.
+- Uploader: [PR #51](https://github.com/eamonnhanson/ketso-uploader/pull/51)
+  merged as `df11cf34b9e968643bbdfcd57e643b9d4797764c`.
+  [The exact-SHA Cloudflare check](https://github.com/eamonnhanson/ketso-uploader/runs/150748887144)
+  completed successfully for deployment `aa83791c-7ffd-4eff-b3e3-b9e95f063ee0`.
+- Fresh production probes at `2026-12-12T18:34:13.596034Z` confirmed anonymous
+  student-name search returns 410 with the new sign-in guidance, account and
+  lesson-file routes return 401 without a session, and reviewer file-service GET
+  returns 405. These responses use `Cache-Control: no-store`. The student-account
+  page returns 200 with no-store. The 405 only confirms the method gate.
+- The production `/shared/academy-submissions.js` asset returns 200 and has Git
+  blob SHA `cdbcfe87baee6afbffb078d9e16c0381a54ada00`, matching the merged source.
+  It includes the updated account-email publication disclosure. The changed
+  runtime search response and matching asset confirm the production alias serves
+  PR #51 changes.
+- Existing 68 focused local uploader results were reused. No broad suite was
+  repeated. These live probes did not access private student records, write
+  production data, invoke email/AI, or reuse submission 550.
+
+Remaining acceptance is authenticated cross-account denial and publication
+withdrawal with approved synthetic accounts: verify a known private file is
+available to its owner and denied to another account, then verify withdrawal
+denies the saved public URL while retaining points and owner/reviewer access.
+The available browser displays the sign-in form; no authenticated synthetic
+session is available. Anonymous authentication denial and deployment success
+do not establish these authenticated cases. Preserve existing data, settings
+and privacy guards; do not repeat migrations, grants or submission 550.
+
+## Historical implementation scope and evidence
 
 Owner authorizes focused privacy improvements before broad promotion of Online Agroforestry. Read AGENTS.md, existing acceptance/security docs, ACADEMY_CONTENT_INTEGRATION.md, workflow registry and backend docs/academy-secure-submissions.md. Use latest main of eamonnhanson/ketso-uploader and eamonnhanson/ptb-tree-map. Existing production portal is active; stale disabled-state instructions do not authorize changing flags. Preserve the working education route. Uploader #50 merged 38347ad; backend #76 merged cf2f082 (deployment not independently confirmed here). Owner screenshots on 1 December confirmed private test submission 550, reviewer evidence download, successful private approval after #75, one awarded point and 1/8 approved required lessons. Do not retry or alter submission 550. One successful flow does not establish cross-account isolation or public withdrawal.
 
