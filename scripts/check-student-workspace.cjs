@@ -3,10 +3,114 @@ const {chromium}=require('playwright');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--question-ux'),aiOnly=process.argv.includes('--ai-status');
+const root=path.resolve(__dirname,'..'),questionOnly=process.argv.includes('--question-ux'),aiOnly=process.argv.includes('--ai-status'),identityOnly=process.argv.includes('--account-identity');
+
+async function checkAccountIdentity(browser){
+ // Each browser context has its own synthetic session. No account data comes from a form or storage.
+ const records={
+  a:{account:{id:'11111111-1111-4111-8111-111111111111',name:'Alex Student',email:'alex.a@example.test',legacy_student_id:'101'},student:{id:'101',full_name:'Academy learner A'},linked:true},
+  b:{account:{id:'22222222-2222-4222-8222-222222222222',name:'Alex Student',email:'alex.b@example.test',legacy_student_id:'202'},student:{id:'202',full_name:'Academy learner B'},linked:true},
+  c:{account:{id:'33333333-3333-4333-8333-333333333333',name:'New learner',email:'new@example.test',legacy_student_id:null},student:{id:'303',full_name:'New Academy learner'},linked:false}
+ };
+ const errors=[],writes=[];
+ async function open(session){
+  const context=await browser.newContext({viewport:{width:390,height:900}});
+  if(session)await context.addCookies([{name:'fixture-session',value:session,url:'https://ketso.test',secure:true,httpOnly:true,sameSite:'Strict'}]);
+  await context.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url());
+   if(url.origin!=='https://ketso.test')return route.abort();
+   const json=(data,status=200,headers={})=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(data)});
+   if(url.pathname.startsWith('/api/student/')){
+    const endpoint=url.pathname.slice('/api/student/'.length),headers=await request.allHeaders(),key=headers.cookie?.match(/(?:^|;\s*)fixture-session=([abc])(?:;|$)/)?.[1],record=records[key];
+    if(endpoint.startsWith('public/'))return json({account:{name:'Published learner'},submissions:[]});
+    if(endpoint.startsWith('portal/public-profile/'))return json({managed:true,visible:false});
+    if(request.method()!=='GET')writes.push(endpoint);
+    if(endpoint==='auth/login'){
+     const body=request.postDataJSON(),entry=Object.entries(records).find(([,r])=>r.account.email===body.email);
+     return entry?json({ok:true},200,{'Set-Cookie':'fixture-session='+entry[0]+'; Path=/; HttpOnly; Secure; SameSite=Strict'}):json({error:'Please sign in.'},401);
+    }
+    if(!record||record.expired)return json({error:'Please sign in.'},401);
+    if(endpoint==='auth/logout')return json({ok:true},200,{'Set-Cookie':'fixture-session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict'});
+    if(endpoint==='me')return json({account:record.account,drafts:[],submissions:[],files:[]});
+    if(endpoint==='portal/intent')return record.pending?json({courses:['online_tree_planting'],consent:0,completed:0,photo_key:null}):json({error:'No pending registration.'},404);
+    if(endpoint==='portal/profile'){
+     if(record.unavailable)return json({error:'Academy service unavailable.'},503);
+     return record.linked?json({student:record.student,revision:0,public_profile:false,photo_key:null,photo_url:null,enrolments:[{course_key:'online_tree_planting',status:'active',enrollment_token:'private-legacy-token'}],progress:[]}):json({error:'Profile not linked.'},404);
+    }
+    if(endpoint==='portal/connect'){
+     if(!record.connectable)return json({error:'No matching Academy profile.'},404);
+     record.linked=true;return json({student_id:record.student.id});
+    }
+    if(endpoint==='portal/complete'){record.pending=false;record.linked=true;return json({student_id:record.student.id});}
+    if(endpoint.startsWith('drafts/'))return json({revision:1});
+    return json({error:'Unexpected fixture endpoint: '+endpoint},404);
+   }
+   let filename=path.join(root,url.pathname);if(url.pathname.endsWith('/'))filename=path.join(filename,'index.html');
+   if(!filename.startsWith(root+path.sep))return route.abort();
+   try{const bytes=await fs.readFile(filename),ext=path.extname(filename);await route.fulfill({body:bytes,contentType:ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.png'?'image/png':'text/html'});}catch{await route.fulfill({status:404,body:'Not found'});}
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('https://ketso.test/student-account/');return {page,context};
+ }
+ async function loaded(page){await page.getByText('Your Academy profile is loaded.',{exact:true}).waitFor();}
+ async function check(page,key){
+  const record=records[key];
+  assert.equal(await page.locator('#accountName').textContent(),record.account.name);
+  assert.equal(await page.locator('#accountEmail').textContent(),record.account.email);
+  assert.equal(await page.locator('#accountStudentNumber').textContent(),record.student.id);
+  assert.equal(await page.locator('#accountProfileName').textContent(),record.student.full_name);
+  assert.doesNotMatch(await page.locator('#identity').textContent(),/private-legacy-token|11111111-1111|22222222-2222|33333333-3333/);
+  assert.equal(await page.locator('#identity').evaluate(el=>!!(el.compareDocumentPosition(document.getElementById('academyProfile'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+ }
+ const a=await open('a'),b=await open('b');await loaded(a.page);await loaded(b.page);await check(a.page,'a');await check(b.page,'b');
+ await a.page.reload();await loaded(a.page);await check(a.page,'a');await check(b.page,'b');
+ // A long real session value must wrap, including at a narrow mobile viewport.
+ records.a.account.email='a-very-long-account-name-for-identity-verification@example.test';
+ records.a.account.name='Alex <learner> with a long account name for mobile verification';
+ records.a.student.full_name='Academy profile with a different long display name';
+ await fs.mkdir(path.join(root,'artifacts/portal-review'),{recursive:true});
+ for(const width of [320,390,768,1440]){
+  await a.page.setViewportSize({width,height:900});await a.page.reload();await loaded(a.page);await check(a.page,'a');
+  assert.equal(await a.page.locator('#accountName > *').count(),0,'account names are text, not markup');
+  assert.ok(await a.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'identity does not overflow at '+width);
+  await a.page.locator('#identity').screenshot({path:path.join(root,'artifacts/portal-review','account-identity-'+width+'.png')});
+ }
+ // Switching accounts uses the normal logout and login UI, including keyboard activation.
+ await a.page.getByRole('button',{name:'Sign out / switch account',exact:true}).focus();await a.page.keyboard.press('Enter');
+ await a.page.locator('#auth').waitFor({state:'visible'});
+ assert.equal(await a.page.locator('#workspace').isVisible(),false);
+ assert.doesNotMatch(await a.page.locator('#identity').textContent(),/a-very-long-account-name|Academy profile with a different/);
+ await a.page.locator('#email').fill(records.b.account.email);await a.page.locator('#password').fill('Synthetic password 123!');await a.page.locator('#authSubmit').click();await loaded(a.page);await check(a.page,'b');
+ // The current account email remains visible when the Academy service is temporarily down.
+ records.b.unavailable=true;await a.page.locator('#loadAcademy').click();await a.page.getByText('Academy service unavailable.',{exact:true}).waitFor();
+ assert.equal(await a.page.locator('#accountEmail').textContent(),records.b.account.email);
+ assert.equal(await a.page.locator('#accountStudentNumber').textContent(),'202');records.b.unavailable=false;
+ const c=await open('c');await c.page.locator('#prepareAcademy').waitFor({state:'visible'});
+ assert.equal(await c.page.locator('#accountStudentNumber').textContent(),'Not linked yet');
+ assert.equal(await c.page.locator('#accountEmail').textContent(),records.c.account.email);
+ records.c.unavailable=true;await c.page.locator('#loadAcademy').click();await c.page.getByText('Academy service unavailable.',{exact:true}).waitFor();
+ assert.equal(await c.page.locator('#accountStudentNumber').textContent(),'Temporarily unavailable');
+ records.c.unavailable=false;records.c.connectable=true;await c.page.locator('#loadAcademy').click();await loaded(c.page);await check(c.page,'c');
+ records.c.linked=false;records.c.pending=true;await c.page.reload();await c.page.locator('#completeAcademy').waitFor({state:'visible'});
+ assert.equal(await c.page.locator('#accountStudentNumber').textContent(),'Registration pending');
+ await c.page.locator('#completeAcademy input[name=confirm]').check();await c.page.getByRole('button',{name:'Complete Academy registration',exact:true}).click();await loaded(c.page);await check(c.page,'c');
+ // A lost authenticated session must remove stale identity instead of leaving the last learner visible.
+ records.c.expired=true;await c.page.locator('#refresh').click();await c.page.locator('#auth').waitFor({state:'visible'});
+ assert.equal(await c.page.locator('#workspace').isVisible(),false);
+ assert.doesNotMatch(await c.page.locator('#identity').textContent(),/new@example\.test|New Academy learner/);
+ const publicPage=await b.context.newPage();await publicPage.goto('https://ketso.test/student-profile/?student_id=202');
+ await publicPage.getByText('This Academy profile is private. Individually published work has separate permissions.',{exact:true}).waitFor();
+ assert.equal(await publicPage.locator('#identity').count(),0);assert.doesNotMatch(await publicPage.locator('body').textContent(),/alex\.b@example\.test/);
+ assert.deepEqual(errors,[]);assert.ok(writes.every(endpoint=>['auth/logout','auth/login','portal/connect','portal/complete'].includes(endpoint)||endpoint.startsWith('drafts/')),'no submission, email, AI or visibility request');
+ await Promise.all([a.context.close(),b.context.close(),c.context.close()]);
+ console.log('Account identity browser checks passed: separate sessions, correct name/email/student number, reload and account switch, profile connect/complete, pending/unavailable states, expired-session clearing, private-only display and wrapping at 320/390/768/1440px. All requests intercepted.');
+}
 (async()=>{
- const browser=await chromium.launch({headless:true,...(require('node:fs').existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']});
+ const executablePath=[process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,chromium.executablePath(),'/opt/google/chrome/chrome','/usr/lib/chromium/chromium','/usr/lib/chromium-browser/chromium-browser'].find(file=>file&&require('node:fs').existsSync(file));
+ if(!executablePath)throw Error('Chromium is unavailable. Install the Playwright browser or set PLAYWRIGHT_CHROMIUM_EXECUTABLE to a working binary.');
+ const browser=await chromium.launch({headless:true,executablePath,args:['--no-sandbox']});
  try{
+ if(identityOnly)return await checkAccountIdentity(browser);
  const context=await browser.newContext({viewport:{width:390,height:844}});
  let signedIn=false,revision=0,emailChecks=0,emailRetries=0;const drafts={},submissions=[],submissionRequests=[];
  const attachment={id:'22222222-2222-4222-8222-222222222222',name:'Original question.pdf'};

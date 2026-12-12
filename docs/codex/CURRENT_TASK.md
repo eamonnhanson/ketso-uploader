@@ -1,4 +1,136 @@
-# Current task — Student Portal privacy hardening
+# Current task: visible signed-in student identity
+
+## Owner request and scope, 12 December 2026
+
+The owner reported confusing two existing sessions because the private workspace did not
+show its login email or canonical student number and its account name appeared below the
+Academy profile. Implement a compact identity summary above the profile, preserving the
+existing account, enrolment and publication systems. This is the current implementation
+authorization and supersedes the older documentation-only and no-new-UX task restrictions
+below. Existing production portal/email activation must remain unchanged.
+
+Use the verified session account name and login email from authenticated `/api/student/me`.
+Label the canonical Academy profile name separately because it may differ. Display the
+existing PostgreSQL student number from the signed private profile, with the session's
+linked `legacy_student_id` as a fallback. Never present the D1 account UUID or an
+access-granting enrolment/upload token as a student number. Keep login email out of all
+public projections. Place the existing sign-out action next to the identity with clear
+account-switch wording.
+
+Pending registration, an unlinked profile and temporary upstream failure must have distinct
+states. Clear old identity/profile/photo-editor data on session loss or replacement; reject
+late responses belonging to the former account. Retain unsaved writing in memory only for
+reauthentication to the same account, preserving its original revision; never carry it to
+a different account. Do not add a new identity system, migration, setting or token display.
+
+## Release baseline and evidence boundaries
+
+Implementation starts from uploader `df11cf34b9e968643bbdfcd57e643b9d4797764c`, the merged
+privacy PR #51. Backend remains `6ee4cdc608702d2637ca6f00b7c38808af45049d`, which includes
+privacy commit `0e0e7e185f0b6d56ca09824902e448a2307c2da7`. Deployment and controlled workspace
+publication/withdrawal evidence from the earlier authorized work is carried forward below from
+[documentation PR #52](https://github.com/eamonnhanson/ketso-uploader/pull/52), which this candidate
+supersedes without deploying that documentation separately. This change
+requires only an uploader release; it does not depend on a new Render deployment.
+
+The owner's second browser screenshot shows a different Academy profile, but is not a
+completed cross-account direct-file denial check. That hosted check and the distinct
+PostgreSQL lesson/reviewer acceptance remain open. No repeat of submission 550, email/AI
+calls, production database changes or broad test suites belongs to this correction.
+
+## Candidate validation and delivery
+
+The authenticated API regression passed 54 local tests, including two distinct verified
+fixture sessions and public email omission. Browser identity scenarios were added to the
+existing script (`node scripts/check-student-workspace.cjs --account-identity`), covering
+four widths, profile states and account switching. Browser execution is blocked in this
+environment: Chromium is absent and its standard installer returned a network-policy 403.
+Do not record a browser pass or screenshots. JavaScript syntax and diff checks pass.
+
+`node --test test/student-identity.test.cjs` passed 15 additional focused tests executing
+the actual workspace and profile scripts with local DOM/fetch fixtures. They cover verified
+identity fields, pending/unlinked/unavailable states, 401 clearing, late account/profile
+responses, private same-account draft recovery, rejected-save-queue sign-out, and clearing
+loaded or pending photo edits before another account saves. Together with the API file,
+69 distinct local tests passed. These state tests do not establish browser layout or hosted
+cross-account isolation. No production requests were made for this correction.
+
+Keep this correction on its feature branch for review. The previous explicit release
+approval covered PR #51. Merging this new runtime change into main auto-deploys Pages and
+requires the owner's release approval. No backend changes, migrations, secrets, flags,
+public consent changes or additional production tests are required for this UI correction.
+
+---
+
+# Previous task: Student Portal privacy release verification
+
+## Current release state: 12 December 2026
+
+The owner authorized completing uploader PR #51 after backend PR #77 was verified
+live. The merge and production release are complete. Earlier candidate-only and
+no-release statements below describe historical scope and evidence.
+
+- Backend: fresh Render inspection confirms `ptb-tree-map` deployment
+  `dep-dceimdmq1p3s73chq7tg` is live at
+  `6ee4cdc608702d2637ca6f00b7c38808af45049d`. The
+  [GitHub comparison](https://github.com/eamonnhanson/ptb-tree-map/compare/0e0e7e185f0b6d56ca09824902e448a2307c2da7...6ee4cdc608702d2637ca6f00b7c38808af45049d)
+  confirms it includes privacy commit `0e0e7e185f0b6d56ca09824902e448a2307c2da7`
+  from PR #77; the one subsequent commit changes only Operations Console files.
+- Uploader: [PR #51](https://github.com/eamonnhanson/ketso-uploader/pull/51)
+  merged as `df11cf34b9e968643bbdfcd57e643b9d4797764c`.
+  [The exact-SHA Cloudflare check](https://github.com/eamonnhanson/ketso-uploader/runs/150748887144)
+  completed successfully for deployment `aa83791c-7ffd-4eff-b3e3-b9e95f063ee0`.
+- Fresh production probes at `2026-12-12T18:34:13.596034Z` confirmed anonymous
+  student-name search returns 410 with the new sign-in guidance, account and
+  lesson-file routes return 401 without a session, and reviewer file-service GET
+  returns 405. These responses use `Cache-Control: no-store`. The student-account
+  page returns 200 with no-store. The 405 only confirms the method gate.
+- The production `/shared/academy-submissions.js` asset returns 200 and has Git
+  blob SHA `cdbcfe87baee6afbffb078d9e16c0381a54ada00`, matching the merged source.
+  It includes the updated account-email publication disclosure. The changed
+  runtime search response and matching asset confirm the production alias serves
+  PR #51 changes.
+- Existing 68 focused local uploader results were reused. No broad suite was
+  repeated. These live probes did not access private student records, write
+  production data, invoke email/AI, or reuse submission 550.
+
+## Controlled workspace acceptance: 12 December 2026
+
+After the owner supplied an authenticated synthetic test-account session, a
+single isolated TXT fixture was added to an initially empty business draft.
+The new synthetic entry was explicitly published and then withdrawn through
+the normal UI. No historical question, motivation draft or lesson submission
+550 was changed; no email or AI action was invoked.
+
+- Private phase at `2026-12-12T18:45:56.253751Z`: the owner downloaded the fixture
+  successfully and its SHA-256 matched the uploaded 183-byte source. Anonymous
+  access to the same known file returned 401/no-store, and public workspace JSON
+  contained no test entry or original filename.
+- Published phase at `2026-12-12T18:47:08.761771Z`: the same anonymous file URL
+  returned 200 with identical bytes and the neutral download name `attachment.txt`.
+  Headers included no-store, nosniff and `Content-Security-Policy: sandbox`.
+  Public workspace JSON contained exactly one synthetic entry, account name and
+  the canonical profile ID; it exposed no account email, internal account UUID,
+  original filename or storage key in the inspected response.
+- Withdrawn phase at `2026-12-12T18:48:46.310676Z`: the saved anonymous file URL
+  returned 401/no-store, public workspace submissions returned to zero, and the
+  original filename/test marker were absent. The owner still downloaded matching
+  bytes through the retained private submission.
+- The business draft was restored to empty text, no attached file and unchecked
+  publication consent; the UI confirmed it was saved. One private synthetic
+  submitted snapshot and its file remain retained. They were not deleted.
+- Refreshed profile progress was unchanged: Online Agroforestry 2 approved
+  lessons/4 points; donor/investor course 1 approved lesson/0 points. This is a
+  workspace sanity check, not proof of lesson-point behavior during withdrawal.
+
+Remaining: denial for a second authenticated account, which still requires
+another owner-approved synthetic session. The separate PostgreSQL lesson
+publication/reviewer withdrawal route and its point-preservation behavior were
+not exercised by this workspace check. Historical private lesson approval
+evidence remains separate. Preserve data, settings and privacy guards; do not
+repeat migrations, grants or submission 550.
+
+## Historical implementation scope and evidence
 
 Owner authorizes focused privacy improvements before broad promotion of Online Agroforestry. Read AGENTS.md, existing acceptance/security docs, ACADEMY_CONTENT_INTEGRATION.md, workflow registry and backend docs/academy-secure-submissions.md. Use latest main of eamonnhanson/ketso-uploader and eamonnhanson/ptb-tree-map. Existing production portal is active; stale disabled-state instructions do not authorize changing flags. Preserve the working education route. Uploader #50 merged 38347ad; backend #76 merged cf2f082 (deployment not independently confirmed here). Owner screenshots on 1 December confirmed private test submission 550, reviewer evidence download, successful private approval after #75, one awarded point and 1/8 approved required lessons. Do not retry or alter submission 550. One successful flow does not establish cross-account isolation or public withdrawal.
 

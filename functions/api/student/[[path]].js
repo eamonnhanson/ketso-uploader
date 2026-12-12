@@ -170,7 +170,8 @@ export async function onRequest(context){
    const drafts=await db.prepare('SELECT area,content,revision FROM student_drafts WHERE account_id=?').bind(a.id).all();
    const submissions=await db.prepare('SELECT * FROM student_submissions WHERE account_id=? ORDER BY created_at DESC').bind(a.id).all();
    const files=await db.prepare('SELECT id,name FROM student_files WHERE account_id=? AND id NOT LIKE \'academy/%\'').bind(a.id).all();
-   return response({account:publicAccount(a),drafts:drafts.results.map(x=>({...x,content:JSON.parse(x.content)})),submissions:submissions.results.map(x=>({...x,content:JSON.parse(x.content)})),files:files.results});
+   // Login email belongs only to the authenticated account view, not public projections.
+   return response({account:{...publicAccount(a),email:a.email},drafts:drafts.results.map(x=>({...x,content:JSON.parse(x.content)})),submissions:submissions.results.map(x=>({...x,content:JSON.parse(x.content)})),files:files.results});
   }
   if(path[0]==='link'&&method==='POST'){
    check(!staging,'Production course linking is disabled in staging.',403);
