@@ -41,7 +41,39 @@ test('registration needs verified email; passwords and tokens are hashed; sessio
  assert.equal((await f.call('auth/verify',{body:{token,password,name:'Verified Student'}})).status,200);
  assert.equal((await f.call('auth/verify',{body:{token,password,name:'Verified Student'}})).status,400);
  const r=await f.call('auth/login',{body:{email:row.email,password}});assert.match(r.headers.get('Set-Cookie'),/HttpOnly; Secure; SameSite=Strict/);
- const me=await f.call('me',{cookie:r.headers.get('Set-Cookie').split(';')[0]});assert.equal(me.status,200);assert.doesNotMatch(await me.text(),/password_hash|salt|student@example/);
+ const me=await f.call('me',{cookie:r.headers.get('Set-Cookie').split(';')[0]});assert.equal(me.status,200);const data=await me.json();assert.equal(data.account.email,row.email);assert.doesNotMatch(JSON.stringify(data),/password_hash|salt/);
+});
+test('private account identity follows the verified session while public profiles omit login email',async()=>{
+ const f=fixture();
+ try{
+  const identities=[
+   {email:'alpha@example.test',name:'Alpha Student',studentId:'190'},
+   {email:'beta@example.test',name:'Beta Student',studentId:'191'}
+  ];
+  for(const identity of identities){
+   identity.cookie=await f.user(identity.email);
+   f.sqlite.prepare('UPDATE student_accounts SET name=?,legacy_student_id=? WHERE email=?').run(identity.name,identity.studentId,identity.email);
+   identity.id=f.sqlite.prepare('SELECT id FROM student_accounts WHERE email=?').get(identity.email).id;
+  }
+  const denied=await f.call('me');assert.equal(denied.status,401);assert.deepEqual(await denied.json(),{error:'Please sign in.'});
+  for(const [index,identity] of identities.entries()){
+   const other=identities[1-index];
+   const response=await f.call('me?email='+encodeURIComponent(other.email)+'&student_id='+other.studentId,{cookie:identity.cookie});
+   assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
+   const data=await response.json();
+   assert.deepEqual(data.account,{id:identity.id,name:identity.name,legacy_student_id:identity.studentId,email:identity.email});
+   assert.equal(JSON.stringify(data).includes(other.email),false);
+   assert.doesNotMatch(JSON.stringify(data),/password_hash|salt|enrollment_token|upload_token/);
+  }
+  const owner=identities[0],revision=await f.draft(owner.cookie,'report',{text:'Synthetic public work',answers:[],files:[]});
+  assert.equal((await f.call('submit',{cookie:owner.cookie,body:{id:crypto.randomUUID(),area:'report',revision,publish:true,publicConsent:true}})).status,200);
+  const publicResponse=await f.call('public/'+owner.studentId);
+  assert.equal(publicResponse.status,200);assert.equal(publicResponse.headers.get('Cache-Control'),'no-store');
+  const published=await publicResponse.json();
+  assert.equal(published.submissions.length,1);
+  assert.deepEqual(published.account,{name:owner.name,legacy_student_id:owner.studentId});
+  for(const identity of identities)assert.equal(JSON.stringify(published).includes(identity.email),false);
+ }finally{f.sqlite.close();}
 });
 test('missing mail service does not silently create accounts',async()=>{const f=fixture();delete f.env.STUDENT_EMAIL_ENABLED;assert.equal((await f.call('auth/register',{body:{name:'Student',email:'new@example.test',password}})).status,503);assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM student_accounts').get().n,0);});
 test('reset tokens expire, are single use, and revoke existing sessions',async()=>{
