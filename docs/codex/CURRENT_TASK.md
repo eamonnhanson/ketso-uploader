@@ -1,4 +1,104 @@
-# Current task: visible signed-in student identity
+# Current task: compact student workspace and explained progress
+
+## Owner-approved implementation, 12 December 2026
+
+The owner approved the proposed redesign after reviewing the live account identity fix:
+- My profile: small clickable photo, canonical name, actual login email and student number;
+  Settings opens only the supported name/photo/public-profile consent fields, with Save changes
+  and Cancel. Email and student number remain visible and read-only.
+- My courses: cards from actual enrolments and the existing shared course registry.
+- Progress: separate per-course required lesson completion and recorded points, with private
+  click-to-open explanations, including historical/non-required and zero-point approvals.
+- My work: Donors and investors groups the existing motivation/report/proposal drafts;
+  Business case development opens the existing business draft. Help / Ask my tutor opens the
+  existing question draft. Editors open on selection; only the selected activity's submitted
+  history is shown, collapsed initially. Existing keys, text, files, answers and consent stay intact.
+
+This authorization supersedes historical documentation-only/no-new-UX instructions. It covers
+implementation, focused local verification and draft PR preparation in both repositories.
+Previous release approval named PR #53; these new runtime changes are prepared for review,
+with Render first and Pages second after release approval. Do not disable existing live services,
+run migrations, modify settings/secrets, query production students or trigger AI/email sends.
+
+## Baseline and release dependency
+
+Uploader baseline: fetched main `4a3063a2f5d9a6af578f3120191b2b828051fdb8`, merged PR #53.
+Its prior authorized release succeeded on Cloudflare deployment
+`c2bef1f1-c1de-4686-9700-6a4315be9dc8`, with production assets and the account summary checked
+in the preceding task. Those observations are carried forward, not repeated live tests.
+Backend baseline: fetched main `6ee4cdc608702d2637ca6f00b7c38808af45049d`.
+
+Backend companion extends the existing signed private profile read with `progress_version: 2`.
+Each progress entry retains `course_key`, `approved_lessons` and `points`, and adds
+`required_count`, `approved_required`, `lessons` and `point_entries`. Totals and explanations
+come from the same owner-scoped review rows. Only the canonical registry defines required
+lessons; unknown historical courses have no fabricated completion denominator. Existing point
+awards are not recalculated, migrated or changed. Newly added details omit contact information,
+reflection text, file keys and tokens. Public projections stay unchanged.
+
+Deploy the backend companion before the uploader to enable full explanations. With the old
+backend, the UI retains available approved-item and point totals and explicitly says detailed
+progress is unavailable. It never presents those old aggregate counts as course completion.
+No database migration, new service or permission change is required by this implementation.
+
+## Navigation, safety and compatibility
+
+The shared navigation entry becomes My workspace; there is still one registry and five main
+destinations. `/student-account/#work=donors`, `#work=business`, `#work=question` and the existing
+writing keys open the matching workspace after sign-in. These links carry no identity/token.
+The donor course links to the same stored writing tools rather than creating duplicate work.
+My courses preserves existing personal links where the modern course page is informational.
+
+PR #53 session-generation guards, verified account email and canonical student identity remain.
+Leaving an editor waits for its dirty draft to save; save failure keeps the student in that
+editor with their text. Same-account recovery opens the original unsaved activity, while another
+account starts clean. Publication choices stay explicit and individual work remains separate
+from public-profile consent. AI guidance and human staff replies remain separately labelled.
+
+## Sales and points follow-up
+
+Historical context reports Roots of Home/ambassador work on 6 December on
+`feature/roots-of-home-ambassadors`, described at that time as not deployed/NO-GO. The named
+branch and `docs/sql/027_ambassador_fundraising.sql` are not retrievable in the currently
+accessible backend repository. Current main's migration 027 is the Academy portal migration.
+The inspected main source has sales/allocation monitoring and Academy review points as separate
+flows. No versioned sales-to-student-points bridge was found. This does not establish that no
+external or unmerged earlier implementation exists. Recover its commit or saved source before
+implementing an earning formula or attribution. The later WhatsApp decision against individual
+referral codes is not approval for a portal reward rule. No sales balance or reward promise is
+invented in this UI, and no new workflow registry is created.
+
+## Validation and delivery
+
+Backend companion: [PR #79](https://github.com/eamonnhanson/ptb-tree-map/pull/79),
+head `c1aa2d0f2490f330e5013961ae7b077ce7e0f8e2`; reviewed remote tree matches the local
+validated backend tree. Its GitHub test and GitGuardian checks passed.
+
+91 distinct focused local uploader tests passed, zero failures:
+- `node --test test/student-workspace.test.cjs`: 54 authenticated API and workspace regressions.
+- `node --test test/portal.test.cjs test/donor-investor-course.test.cjs`: 6 registry/course checks.
+- `node --test test/student-identity.test.cjs`: 31 UI state tests executing the actual scripts.
+
+The UI coverage includes settings Save/Cancel/conflict, invalid or pending photo decoding,
+per-course breakdown and older-backend fallback, area-separated drafts/history, deep links,
+account replacement/expiry and stale responses. Independent review identified two races that
+were fixed and regressed: disabled profile/completion controls after account replacement, and
+new text entered while a navigation save is in flight. Leaving the task stays blocked while
+that latest text is unsaved. Same-account unsaved recovery opens the original activity.
+
+The existing browser scripts now exercise the revised controls and disclosures. JavaScript
+syntax, HTML nesting/unique IDs, diff and CSV checks passed. Chromium is unavailable, so
+those scripts were NOT executed and responsive layout is not recorded as browser-verified.
+No installer retry, production test, AI/email request or real student-data access occurred.
+Backend has 19 additional focused tests, including synthetic PostgreSQL and signed local HTTP.
+
+Existing remote privacy acceptance gaps remain distinct: account-B direct-file denial and
+PostgreSQL lesson/reviewer withdrawal acceptance have not been completed by this UI work.
+No repeat of submission 550 or production data writes belongs to this task.
+
+---
+
+# Previous task: visible signed-in student identity
 
 ## Owner request and scope, 12 December 2026
 

@@ -4,6 +4,20 @@ const activeOnly=process.argv.includes('--active-sections');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/portal-review'),R=require('../shared/portal-registry.js');
 const rgb=color=>'rgb('+[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(', ')+')';
 const writingPalette={motivation:'#386344',report:'#805329',proposal:'#9B4D21',business:'#3D5D7A',question:'#705477'};
+async function openActivity(page,area){
+ if(area==='question'){await page.locator('#openTutorHelp').focus();await page.keyboard.press('Enter');}
+ else if(['motivation','report','proposal'].includes(area)){
+  if(!await page.locator('#areas [data-area='+area+']').isVisible()){
+   if(await page.locator('#workBack').isVisible())await page.locator('#workBack').click();
+   await page.locator('#openDonorWork').click();
+  }
+  await page.locator('#areas [data-area='+area+']').focus();await page.keyboard.press('Enter');
+ }else{
+  if(await page.locator('#workBack').isVisible())await page.locator('#workBack').click();
+  await page.locator('#openBusinessWork').focus();await page.keyboard.press('Enter');
+ }
+ await page.waitForFunction(value=>!document.getElementById('writingWorkspace').hidden&&document.getElementById('writingWorkspace').dataset.writingArea===value,area);
+}
 async function checkActive(page,selected,panel,heading,color){
  assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),rgb(color));
  assert.equal(await selected.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
@@ -165,7 +179,7 @@ async function checkContent(){
   await page.waitForFunction(()=>document.getElementById('authRetry').textContent.includes('59m')||document.getElementById('authRetry').textContent.includes('60m'));
   await page.screenshot({path:path.join(out,'login-lockout-'+width+'.png'),fullPage:true});
   }
-  signedIn=true;await page.goto('https://portal.test/student-account/');await page.getByText('Your Academy profile is loaded.',{exact:true}).waitFor();
+  signedIn=true;await page.goto('https://portal.test/student-account/');await page.waitForFunction(()=>!document.getElementById('openProfileSettings').disabled);
   assert.equal(connects,1);assert.equal(await page.locator('#editAcademy input[name=name]').inputValue(),'Canonical learner');
   assert.equal(await page.locator('#editAcademy input[name=consent]').isChecked(),true);
   assert.match(await page.locator('#academyProgress').textContent(),/17 points/);
@@ -173,26 +187,33 @@ async function checkContent(){
   assert.equal(await page.locator('#courseToken,input[name=token]').count(),0);
   await page.screenshot({path:path.join(out,'signed-in-'+width+'.png'),fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'signed-in workspace does not overflow');
-  await page.locator('#draftText').fill('Retained private writing — synthetic fixture');
+  assert.equal(await page.locator('#profileSettings').isVisible(),false);assert.equal(await page.locator('#writingWorkspace').isVisible(),false);
+  await openActivity(page,'motivation');await page.locator('#draftText').fill('Retained private writing — synthetic fixture');
   for(const [area,color] of Object.entries(writingPalette)){
-   const button=page.locator('#areas [data-area='+area+']');await button.focus();await button.press(area==='question'?'Space':'Enter');
-   await page.waitForFunction(area=>document.querySelector('#writingWorkspace').dataset.writingArea===area,area);
-   assert.equal(await page.locator('#areas [aria-current=true]').count(),1);
-   assert.equal(await button.getAttribute('aria-controls'),'writingPanel');
-   await checkActive(page,button,page.locator('#writingPanel'),page.locator('#areaTitle'),color);
+   await openActivity(page,area);
+   if(['motivation','report','proposal'].includes(area)){
+    const button=page.locator('#areas [data-area='+area+']');
+    assert.equal(await page.locator('#areas [aria-current=true]').count(),1);
+    assert.equal(await button.getAttribute('aria-controls'),'writingPanel');
+    await checkActive(page,button,page.locator('#writingPanel'),page.locator('#areaTitle'),color);
+   }else{
+    assert.equal(await page.locator('#workTools').isVisible(),false);
+    assert.equal(await page.locator('#writingPanel').evaluate(el=>getComputedStyle(el).borderTopColor),rgb(color));
+    assert.notEqual(await page.locator('#writingPanel').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+   }
    assert.equal(await page.locator('#areaTitle').evaluate(el=>getComputedStyle(el).color),rgb(color));
    assert.equal(await page.locator('#publicConsent').isChecked(),false);
    assert.equal(await page.locator('#writingPanel').getAttribute('aria-labelledby'),'areaTitle');
    assert.equal(await page.locator('#areas button:not([aria-current=true]) .current-section-label:visible').count(),0);
    await page.locator('#writingWorkspace').screenshot({path:path.join(out,'writing-'+area+'-'+width+'.png')});
   }
-  await page.locator('#areas [data-area=motivation]').click();
+  await openActivity(page,'motivation');
   await page.waitForFunction(()=>document.querySelector('#writingWorkspace').dataset.writingArea==='motivation');
   assert.equal(await page.locator('#draftText').inputValue(),'Retained private writing — synthetic fixture');
-  failSave=true;await page.locator('#areas [data-area=report]').click();
+  failSave=true;await page.locator('#draftText').fill('Retained edit after a failed save');await page.locator('#areas [data-area=report]').click();
   await page.getByText('Synthetic save failure',{exact:true}).waitFor();
   assert.equal(await page.locator('#writingWorkspace').getAttribute('data-writing-area'),'motivation','failed save does not switch theme or area');
-  assert.equal(await page.locator('#areas [aria-current=true]').getAttribute('data-area'),'motivation');failSave=false;
+  assert.equal(await page.locator('#areas [aria-current=true]').getAttribute('data-area'),'motivation');failSave=false;await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('saveStatus').textContent==='Private draft saved.');
   pending=true;await page.reload();await page.locator('#completeAcademy').waitFor({state:'visible'});
   assert.equal(await page.locator('#completeAcademy input[name=consent]').isChecked(),true);
   assert.equal(await page.locator('#pendingPhoto').isVisible(),false);assert.equal(connects,1);
@@ -200,5 +221,5 @@ async function checkContent(){
   assert.equal(await page.locator('#prepareAcademy').isVisible(),false);
   assert.deepEqual(errors,[]);await context.close();
  }
- console.log((activeOnly?'Focused active-section check':'Portal check')+' passed at 320/390/768/1024/1440px: five Academy themes and five writing areas, active fill/markers, AA contrast, keyboard focus/activation, matched panels, retained drafts, save-failure state and no overflow. Screenshots saved.');}finally{await browser.close();}
+ console.log((activeOnly?'Focused active-section check':'Portal check')+' passed at 320/390/768/1024/1440px: five Academy themes and three grouped work destinations, five preserved writing areas, active donor-task fill/markers, AA contrast, keyboard focus/activation, matched panels, retained drafts, save-failure state and no overflow. Screenshots saved.');}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,5 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>My KETSO workspace</title><link rel="stylesheet" href="/shared/student-workspace.css"><link rel="stylesheet" href="/shared/portal.css"></head><body><div data-portal-nav></div><main class="portal-main">
-<a href="/">← KETSO Academy</a><h1>My KETSO workspace</h1><p><a data-extra-course>Enrol in another course</a></p><p>View your Academy courses, photograph and available progress in My Academy profile. Your existing personal course links remain valid.</p><p>KETSO is an educational platform, not a donor. KETSO does not promise funding or jobs.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>My KETSO workspace</title><link rel="stylesheet" href="/shared/portal.css"><link rel="stylesheet" href="/shared/student-workspace.css"></head><body><div data-portal-nav></div><main class="portal-main">
+<a href="/">← KETSO Academy</a>
+<h1>My KETSO workspace</h1>
+<p>Your courses, progress and private work in one place.</p>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="auth"><h2>Student account</h2><form id="authForm">
 <label>Action<select id="authAction"><option value="login">Sign in</option><option value="register">Create account</option><option value="forgot">Reset password by email</option><option value="resend">Resend verification email</option></select></label>
@@ -11,17 +13,86 @@
 <div id="emailDelivery" hidden><p id="emailDeliveryStatus" role="status" aria-live="polite"></p><button id="checkEmailDelivery" type="button">Check email request</button><button id="retryEmailDelivery" type="button" disabled>Retry email request</button><p>Keep this page open to check this request. A retry uses the same expiring link. If the link expires, request a new email using the form.</p></div></section>
 <section id="workspace" hidden>
 <section id="identity" class="portal-card" aria-labelledby="accountIdentityTitle">
-<div class="account-identity-heading"><h2 id="accountIdentityTitle">Signed-in account</h2><button id="logout" type="button">Sign out / switch account</button></div>
-<dl class="account-identity-details">
-<div><dt>Account name</dt><dd id="accountName"></dd></div>
-<div><dt>Login email</dt><dd id="accountEmail"></dd></div>
-<div><dt>Student number</dt><dd id="accountStudentNumber"></dd></div>
-<div><dt>Academy profile name</dt><dd id="accountProfileName"></dd></div>
-</dl>
+  <div class="account-identity-heading">
+    <h2 id="accountIdentityTitle">My profile</h2>
+    <div class="account-actions">
+      <button id="openTutorHelp" type="button" class="secondary-action">Help / Ask my tutor</button>
+      <button id="openProfileSettings" type="button" aria-expanded="false" aria-controls="profileSettings" disabled><span aria-hidden="true">⚙</span> Settings</button>
+      <button id="logout" type="button" class="secondary-action">Sign out / switch account</button>
+    </div>
+  </div>
+  <div class="profile-summary">
+    <button id="editProfilePhoto" type="button" aria-label="Change profile photo" aria-controls="profileSettings" disabled>
+      <img id="accountPhoto" width="72" height="72" alt="" hidden>
+      <span id="accountPhotoFallback" aria-hidden="true">Photo</span>
+      <span class="photo-action-label">Change photo</span>
+    </button>
+    <dl class="account-identity-details">
+      <div><dt>Name</dt><dd><span id="accountName"></span><span id="accountProfileName" hidden></span></dd></div>
+      <div><dt>Login email</dt><dd id="accountEmail"></dd></div>
+      <div><dt>Student number</dt><dd id="accountStudentNumber"></dd></div>
+    </dl>
+  </div>
+  <a id="profileLink">View my public profile</a>
+  <div id="profileSettings" hidden>
+    <h3 id="profileSettingsTitle" tabindex="-1">Profile settings</h3>
+    <p>Your login email and student number are shown above and cannot be edited here.</p>
+    <form id="editAcademy" hidden>
+      <label>Name<input name="name" required maxlength="150" autocomplete="name"></label>
+      <img id="academyPhoto" width="96" alt="Current profile photo" hidden>
+      <label>Change profile photo<input id="replacePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label><input type="checkbox" name="consent"> Show my profile and photo on my enrolled course pages</label>
+      <p>Uncheck this to withdraw public profile and photo access. Publication choices for individual work are separate.</p>
+      <div class="settings-actions"><button type="submit">Save changes</button><button type="button" id="cancelProfileSettings" class="secondary-action">Cancel</button></div>
+    </form>
+  </div>
+  <p id="profileSettingsStatus" role="status" aria-live="polite"></p>
 </section>
-<section class="portal-card" id="academyProfile"><h2>My Academy profile</h2><p id="academyStatus" role="status">Load your Academy profile or complete your verified registration.</p><button type="button" id="loadAcademy">Refresh Academy profile</button><form id="completeAcademy" hidden><button type="button" id="reviewAcademy">Review pending registration</button><p id="pendingCourses"></p><img id="pendingPhoto" width="140" hidden alt="Pending profile photograph"><label><input type="checkbox" name="confirm" required> I have reviewed the courses and photograph and confirm these enrolments.</label><label><input type="checkbox" name="consent"> I choose to publish this Academy profile and photograph.</label><button>Complete Academy registration</button></form><form id="prepareAcademy" hidden><h3>Connect an existing account to Academy registration</h3><p>Your verified email connects a unique existing Academy profile automatically. If records conflict, contact staff.</p><fieldset id="prepareCourses"><legend>Choose courses (optional)</legend></fieldset><label>Profile photograph (optional; keep your existing photo)<input id="preparePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><button>Save private registration choices</button></form><form id="editAcademy" hidden><img id="academyPhoto" width="140" alt="My profile photograph"><label>Your Academy name<input name="name" required maxlength="150"></label><label><input type="checkbox" name="consent"> Show my profile on my enrolled course pages</label><p>Uncheck this to withdraw public profile and photograph access. Publication choices for individual work are separate.</p><label>Replace profile photograph (optional)<input id="replacePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><div id="academyEnrolments"></div><p id="academyProgress"></p><button>Save profile</button></form></section><a id="profileLink">View my public profile</a>
-
-<div id="writingWorkspace" data-writing-area="motivation"><nav id="areas" aria-label="Student areas"></nav><section id="writingPanel" aria-labelledby="areaTitle"><h2 id="areaTitle"></h2><p id="draftNote">Drafts save automatically and stay private until you publish.</p>
+<div id="workspaceHome">
+  <div class="workspace-overview">
+    <section class="portal-card" id="academyProfile" aria-labelledby="coursesTitle">
+      <h2 id="coursesTitle">My courses</h2>
+      <p id="academyStatus" role="status">Loading your courses…</p>
+      <button type="button" id="loadAcademy" class="secondary-action" hidden>Try again</button>
+      <form id="completeAcademy" hidden>
+        <button type="button" id="reviewAcademy">Review pending registration</button><p id="pendingCourses"></p>
+        <img id="pendingPhoto" width="140" hidden alt="Pending profile photograph">
+        <label><input type="checkbox" name="confirm" required> I have reviewed the courses and photograph and confirm these enrolments.</label>
+        <label><input type="checkbox" name="consent"> I choose to publish this Academy profile and photograph.</label>
+        <button>Complete Academy registration</button>
+      </form>
+      <form id="prepareAcademy" hidden>
+        <h3>Complete your Academy registration</h3>
+        <p>Your verified email connects a unique existing Academy profile automatically. If records conflict, contact staff.</p>
+        <fieldset id="prepareCourses"><legend>Choose courses (optional)</legend></fieldset>
+        <label>Profile photograph (optional; keep your existing photo)<input id="preparePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <button>Save private registration choices</button>
+      </form>
+      <div id="academyEnrolments"></div>
+      <p><a data-extra-course>Enrol in another course</a></p>
+    </section>
+    <section id="progressCard" class="portal-card" aria-labelledby="progressTitle">
+      <h2 id="progressTitle">Progress</h2>
+      <p>Choose a score to see how it was earned.</p>
+      <div id="academyProgress"></div>
+    </section>
+  </div>
+  <section id="workDestinations" class="portal-card" aria-labelledby="workTitle">
+    <h2 id="workTitle" tabindex="-1">My work</h2>
+    <div class="work-destinations">
+      <button id="openDonorWork" type="button" class="work-destination"><strong>Donors and investors</strong><span>Write a motivation letter, last year’s report or funding proposal.</span></button>
+      <button id="openBusinessWork" type="button" class="work-destination"><strong>Business case development</strong><span>Develop and save your business case.</span></button>
+    </div>
+    <p>Your drafts stay private. Choose a task to continue writing.</p>
+  </section>
+</div>
+<div id="workNavigation" hidden><button id="workBack" type="button" class="secondary-action">← My workspace</button><h2 id="workGroupTitle" tabindex="-1"></h2></div>
+<section id="workTools" class="portal-card" hidden aria-label="Donor writing tools">
+  <p>Choose what you want to work on. Your saved text stays with each task.</p>
+  <nav id="areas" aria-label="Donor writing tasks"></nav>
+  <a href="/academy/donors/">Open the Donors and investors course</a>
+</section>
+<div id="writingWorkspace" data-writing-area="motivation" hidden><section id="writingPanel" aria-labelledby="areaTitle"><h2 id="areaTitle" tabindex="-1"></h2><p id="draftNote">Drafts save automatically and stay private until you publish.</p>
 <div id="editor"><label><span id="draftLabel">Your text</span><textarea id="draftText" maxlength="20000" rows="8"></textarea></label>
 <section id="guided" hidden><h3>Guided writing</h3><details><summary>More information about guided writing</summary><p>These questions follow the KETSO donor report and proposal PDFs. Use your own verified information; do not invent facts, figures or donor requirements. The proposal summary should be written last. Earlier general-form answers are preserved in Your text: review and transfer them to the relevant sections. ODT downloads contain section headings and your answers, without teaching prompts. Review any notes before sharing.</p></details><p id="stepCount"></p><label id="promptLabel" for="answer"></label><textarea id="answer" rows="7" maxlength="10000"></textarea><button id="previous">Previous</button> <button id="next">Save and next</button></section>
 <label>Attachment (optional, up to 5 MB)<input id="attachment" type="file" accept=".pdf,.docx,.odt,.txt,.jpg,.jpeg,.png"></label><ul id="attachments"></ul>
@@ -44,5 +115,7 @@
 <button id="download" type="button" class="secondary-action">Download as ODT</button> <button id="print" type="button" class="secondary-action">Print writing</button>
 <p>The ODT contains your current text and guided answers. It does not contain or replace uploaded attachments.</p>
 </details>
-</div></section></div><h2>My submitted work and answers</h2><button id="refresh">Refresh answers</button><div id="submissions"></div>
+</div></section>
+<section id="workHistory" class="portal-card" aria-labelledby="historyTitle"><h2 id="historyTitle">My submitted work</h2><button id="refresh" type="button" class="secondary-action">Refresh history</button><div id="submissions"></div></section>
+</div>
 </section><section id="printOutput"></section></main><script src="/shared/student-writing.js"></script><script src="/shared/student-workspace.js" defer></script><script src="/shared/portal-registry.js"></script><script src="/shared/portal-nav.js"></script><script src="/shared/portal-profile.js"></script></body></html>
