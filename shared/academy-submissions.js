@@ -30,7 +30,7 @@
   const fileLabel=el('label','Optional evidence: JPG, PNG, PDF or TXT, up to 2 MB');
   const file=el('input');file.type='file';file.accept='.jpg,.jpeg,.png,.pdf,.txt';fileLabel.append(file);
   const consentLabel=el('label');const consent=el('input');consent.type='checkbox';
-  consentLabel.append(consent,' Optional: I consent to public display of this submission, reflection, attachment, name and email after staff approval. Downloaded copies cannot be recalled.');
+  consentLabel.append(consent,' Optional: I consent to public display of this reflection, attachment and name after staff approval. My account email is not published. Remove personal details from my text and files before publishing. Downloaded copies cannot be recalled.');
   const note=el('p','Private by default: only you and authorized reviewers can access this work. Views and quiz openings do not earn points.');
   const button=el('button','Submit for review');button.type='submit';
   const result=el('p');result.setAttribute('role','status');

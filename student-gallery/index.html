@@ -367,12 +367,6 @@ function getStudentKey(record, allowRecordId = false) {
     return `student:${String(studentId)}`;
   }
 
-  const email = String(record.email || record.student_email || "").trim().toLowerCase();
-
-  if (email) {
-    return `email:${email}`;
-  }
-
   const fullName = String(
     record.full_name ||
     record.student_name ||

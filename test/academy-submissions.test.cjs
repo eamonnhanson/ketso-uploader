@@ -39,6 +39,8 @@ async function fixture(){
 test('verified session, same origin and enrolment deny uploads before private writes',async()=>{
  const p=await fixture();try{
   assert.equal((await p.upload(null)).status,401);assert.equal(p.objects.size,0);
+  p.sqlite.prepare('UPDATE student_sessions SET expires=0 WHERE account_id=?').run(B);
+  assert.equal((await p.call('portal/lesson-progress',{token:'bob'})).status,401);
   p.sqlite.prepare('UPDATE student_accounts SET verified=0 WHERE id=?').run(A);
   assert.equal((await p.upload()).status,401);p.sqlite.prepare('UPDATE student_accounts SET verified=1 WHERE id=?').run(A);
   assert.equal((await p.call('portal/lesson-submit',{body:{},origin:'https://evil.test'})).status,403);
@@ -70,8 +72,11 @@ test('submission resolves file ownership and whitelists session-derived fields; 
   assert.equal((await p.call('portal/lesson-file?review_id=17',{token:'bob'})).status,404);
   assert.equal((await p.call('portal/lesson-file?review_id=17')).status,200);
   const first=await p.call('academy-public-file/17',{token:null});assert.equal(first.status,404);
-  p.setPublic(true);const publicFile=await p.call('academy-public-file/17',{token:null});assert.equal(publicFile.status,200);assert.equal(publicFile.headers.get('Cache-Control'),'no-store');assert.equal(publicFile.headers.get('Content-Security-Policy'),'sandbox');assert.match(publicFile.headers.get('Content-Disposition'),/^attachment/);
+  p.setPublic(true);const publicFile=await p.call('academy-public-file/17',{token:null});assert.equal(publicFile.status,200);assert.equal(publicFile.headers.get('Cache-Control'),'no-store');assert.equal(publicFile.headers.get('Content-Security-Policy'),'sandbox');assert.match(publicFile.headers.get('Content-Disposition'),/^attachment/);assert.match(publicFile.headers.get('Content-Disposition'),/academy-attachment.png/);assert.doesNotMatch(publicFile.headers.get('Content-Disposition'),/tree.png/);
   p.setPublic(false);assert.equal((await p.call('academy-public-file/17',{token:null})).status,404);
+  assert.equal((await p.call('portal/lesson-file?review_id=17')).status,200);
+  p.setPublic(true);p.setAllowed(false);const beforeGets=p.gets.length;
+  assert.equal((await p.call('academy-public-file/17',{token:null})).status,403);assert.equal(p.gets.length,beforeGets);
  }finally{p.close();}
 });
 test('reverse reviewer bridge denies unsigned, tampered, stale and wrong-issuer requests before reading R2',async()=>{
@@ -86,5 +91,22 @@ test('reverse reviewer bridge denies unsigned, tampered, stale and wrong-issuer 
   assert.equal(p.gets.length,0);
   assert.equal((await signed()).status,200);
   p.env.ACADEMY_PORTAL_ENABLED='false';assert.equal((await signed()).status,503);
+ }finally{p.close();}
+});
+
+test('anonymous legacy search cannot proxy contacts or credentials',async()=>{
+ const {onRequestGet}=await import('../functions/api/academy-student-search.js');
+ const prior=global.fetch;global.fetch=()=>assert.fail('search must not contact legacy backend');
+ try{const r=await onRequestGet({request:new Request('https://ketso.test/api/academy-student-search?q=Synthetic')});assert.equal(r.status,410);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.match((await r.json()).error,/personal course link/);}finally{global.fetch=prior;}
+});
+test('workspace public file and staff access require a submission owned by the file owner',async()=>{
+ const p=await fixture();try{
+  const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';p.objects.set(id,new Uint8Array([1]));
+  p.sqlite.prepare('INSERT INTO student_files VALUES(?,?,?,?,?)').run(id,A,'private-name.txt',1,0);
+  p.sqlite.prepare('INSERT INTO student_submissions(id,account_id,area,content,public,created_at) VALUES(?,?,?,?,1,0)').run('synthetic',B,'question',JSON.stringify({text:'Synthetic',files:[id],answers:[]}));
+  assert.equal((await p.call('files/'+id,{token:null})).status,401);
+  assert.equal((await p.call('files/'+id,{token:'bob'})).status,404);
+  assert.equal((await p.call('files/'+id)).status,200);
+  const pub=await (await p.call('public/'+B,{token:null})).json();assert.deepEqual(pub.submissions[0].attachments,[]);assert.equal(pub.account.id,undefined);
  }finally{p.close();}
 });

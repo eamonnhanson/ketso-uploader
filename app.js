@@ -1281,46 +1281,8 @@ function handleStudentSearchInput() {
   studentSearchTimeout = setTimeout(() => runStudentSearch(q), 250);
 }
 
-async function runStudentSearch(q) {
-  el.studentSearchResults.textContent = "Searching students...";
-
-  try {
-    const url = `${ACADEMY_STUDENT_SEARCH_API_URL}?q=${encodeURIComponent(q)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (!res.ok || !data.ok) {
-      renderOnboardingPrompt(
-        el.studentSearchResults,
-        data.error || "Student search is not available yet."
-      );
-      return;
-    }
-
-    const students = data.students || [];
-
-    if (!students.length) {
-      renderOnboardingPrompt(
-        el.studentSearchResults,
-        "No matching student record found."
-      );
-      return;
-    }
-
-    el.studentSearchResults.innerHTML = "";
-    students.slice(0, 12).forEach((student) => {
-      const div = document.createElement("div");
-      div.className = "result-item";
-      div.textContent = `${student.full_name || [student.first_name, student.last_name].filter(Boolean).join(" ") || "Student"}${student.email ? ` (${student.email})` : ""}`;
-      div.addEventListener("click", () => selectStudent(student));
-      el.studentSearchResults.appendChild(div);
-    });
-  } catch (err) {
-    renderOnboardingPrompt(
-      el.studentSearchResults,
-      "Student search is not available yet."
-    );
-  }
+async function runStudentSearch() {
+  el.studentSearchResults.textContent = "Sign in to the Academy portal or open your personal course link. Student name search is restricted to authorized staff.";
 }
 
 function selectStudent(student) {

@@ -3,13 +3,15 @@ import {academyCall} from './academy-portal.js';
 const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf',txt:'text/plain'};
 const keyPattern=/^academy\/[a-f0-9-]{36}\/[a-f0-9-]{36}$/;
 const typeFor=name=>types[name.split('.').pop().toLowerCase()];
-export async function privateLessonFile(env,key){
+export async function privateLessonFile(env,key,{publicDownload=false}={}){
  check(keyPattern.test(key||''),'File not found.',404);
  const file=await env.STUDENT_DB.prepare('SELECT * FROM student_files WHERE id=?').bind(key).first();
  check(file&&file.id.startsWith(`academy/${file.account_id}/`),'File not found.',404);
  check(env.STUDENT_PRIVATE_FILES,'Private file storage is unavailable.',503);
  const object=await env.STUDENT_PRIVATE_FILES.get(key);check(object,'File not found.',404);
- return new Response(object.body,{headers:{'Content-Type':typeFor(file.name)||'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':'sandbox','Referrer-Policy':'no-referrer'}});
+ const extension={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf','text/plain':'txt'}[typeFor(file.name)];
+ const name=publicDownload?`academy-attachment${extension?'.'+extension:''}`:file.name;
+ return new Response(object.body,{headers:{'Content-Type':typeFor(file.name)||'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':'sandbox','Referrer-Policy':'no-referrer'}});
 }
 // Reverse bridge: reviewer is authenticated in Render; no admin credentials or bearer URL in the browser.
 export async function reviewerFileService(request,env){
