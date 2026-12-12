@@ -30,14 +30,41 @@ no-release statements below describe historical scope and evidence.
   repeated. These live probes did not access private student records, write
   production data, invoke email/AI, or reuse submission 550.
 
-Remaining acceptance is authenticated cross-account denial and publication
-withdrawal with approved synthetic accounts: verify a known private file is
-available to its owner and denied to another account, then verify withdrawal
-denies the saved public URL while retaining points and owner/reviewer access.
-The available browser displays the sign-in form; no authenticated synthetic
-session is available. Anonymous authentication denial and deployment success
-do not establish these authenticated cases. Preserve existing data, settings
-and privacy guards; do not repeat migrations, grants or submission 550.
+## Controlled workspace acceptance: 12 December 2026
+
+After the owner supplied an authenticated synthetic test-account session, a
+single isolated TXT fixture was added to an initially empty business draft.
+The new synthetic entry was explicitly published and then withdrawn through
+the normal UI. No historical question, motivation draft or lesson submission
+550 was changed; no email or AI action was invoked.
+
+- Private phase at `2026-12-12T18:45:56.253751Z`: the owner downloaded the fixture
+  successfully and its SHA-256 matched the uploaded 183-byte source. Anonymous
+  access to the same known file returned 401/no-store, and public workspace JSON
+  contained no test entry or original filename.
+- Published phase at `2026-12-12T18:47:08.761771Z`: the same anonymous file URL
+  returned 200 with identical bytes and the neutral download name `attachment.txt`.
+  Headers included no-store, nosniff and `Content-Security-Policy: sandbox`.
+  Public workspace JSON contained exactly one synthetic entry, account name and
+  the canonical profile ID; it exposed no account email, internal account UUID,
+  original filename or storage key in the inspected response.
+- Withdrawn phase at `2026-12-12T18:48:46.310676Z`: the saved anonymous file URL
+  returned 401/no-store, public workspace submissions returned to zero, and the
+  original filename/test marker were absent. The owner still downloaded matching
+  bytes through the retained private submission.
+- The business draft was restored to empty text, no attached file and unchecked
+  publication consent; the UI confirmed it was saved. One private synthetic
+  submitted snapshot and its file remain retained. They were not deleted.
+- Refreshed profile progress was unchanged: Online Agroforestry 2 approved
+  lessons/4 points; donor/investor course 1 approved lesson/0 points. This is a
+  workspace sanity check, not proof of lesson-point behavior during withdrawal.
+
+Remaining: denial for a second authenticated account, which still requires
+another owner-approved synthetic session. The separate PostgreSQL lesson
+publication/reviewer withdrawal route and its point-preservation behavior were
+not exercised by this workspace check. Historical private lesson approval
+evidence remains separate. Preserve data, settings and privacy guards; do not
+repeat migrations, grants or submission 550.
 
 ## Historical implementation scope and evidence
 
